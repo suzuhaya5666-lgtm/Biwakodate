@@ -165,7 +165,6 @@ def collect_wind_grid():
     t = j[0]["hourly"]["time"]
     h0 = j[0]["hourly"]
     print("風マップの項目:", sorted(h0.keys()))
-    print("例(地点1):", [(h0.get("wind_speed_10m_jma_seamless") or [None])[k] for k in range(48, 54)], [(h0.get("wind_speed_10m_ecmwf_ifs025") or [None])[k] for k in range(48, 54)], [(h0.get("wind_gusts_10m_ecmwf_ifs025") or [None])[k] for k in range(48, 54)], "JMA瞬間:", [(h0.get("wind_gusts_10m_jma_seamless") or [None]*60)[k] for k in range(48, 54)], sum(v is not None for v in (h0.get("wind_gusts_10m_jma_seamless") or [])))
 
     def col(h, name, model):
         return h.get(f"{name}_{model}") or h.get(name) or []
