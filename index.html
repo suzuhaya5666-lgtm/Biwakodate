@@ -239,9 +239,39 @@ function wfCol(v){const st=[[0,[70,110,200]],[2,[60,165,185]],[4,[75,175,85]],[6
  for(let i=1;i<st.length;i++)if(v<=st[i][0]){const f=(v-st[i-1][0])/(st[i][0]-st[i-1][0]),a=st[i-1][1],b=st[i][1];return a.map((x,q)=>Math.round(x+(b[q]-x)*f))}return st[st.length-1][1]}
 function wfSvg(){if(!wfOn||!wfF)return"";const F=wfF;return`<image href="${wfImg}" x="${F.X0}" y="${F.Y0}" width="${(F.nx-1)*F.C}" height="${(F.ny-1)*F.C}" preserveAspectRatio="none" opacity=".6" style="pointer-events:none"/>`}
 function wfAt(x,y){const F=wfF,i=Math.round((x-F.X0)/F.C),j=Math.round((y-F.Y0)/F.C);if(i<0||j<0||i>=F.nx||j>=F.ny)return null;const o=j*F.nx+i;return[F.U[o],F.V[o],F.S[o]]}
-function wfTip(e,sv){const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),F=wfF;let w=0,sp=0,u=0,v=0;
- let gw=0,gs=0;F.P.forEach(t=>{const a=1/((q.x-t[0])**2+(q.y-t[1])**2+F.E);w+=a;sp+=a*t[2];u+=a*t[3];v+=a*t[4];if(t[5]!=null){gw+=a;gs+=a*t[5]}});sp/=w;const gu=gw?gs/gw:null;const d=(Math.atan2(-u,v)*180/Math.PI+360)%360;
- mapTip(e,sv,`${dirN(d)} ${sp.toFixed(1)}m/s${gu!=null?`(瞬間${gu.toFixed(1)})`:""}`)}
+let wfSel=null,wgXY=null,wgXYsrc=null;
+function wgPts(){if(!wgD)return null;if(wgXYsrc!==wgD){const my=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360));wgXY=wgD.p.map(q=>[RNA.ax*q[1]+RNA.bx,RNA.ay*my(q[0])+RNA.by]);wgXYsrc=wgD}return wgXY}
+function wfAtT(x,y,ti){const P=wgPts();if(!P)return null;let w=0,s=0,u=0,v=0,gw=0,gs=0;P.forEach((t,i)=>{const sp=wgD.s[i][ti],dd=wgD.d[i][ti];if(sp==null||dd==null)return;const a=1/((x-t[0])**2+(y-t[1])**2+400),r=dd*Math.PI/180;w+=a;s+=a*sp;u+=a*-Math.sin(r);v+=a*Math.cos(r);const g=wgD.g&&wgD.g[i]?wgD.g[i][ti]:null;if(g!=null){gw+=a;gs+=a*g}});
+ if(!w)return null;return{s:s/w,d:(Math.atan2(-u,v)*180/Math.PI+360)%360,g:gw?gs/gw:null}}
+function wfTip(e,sv){const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());["wftip","wfdot"].forEach(id=>{const x=document.getElementById(id);if(x)x.remove()});
+ const lo=(q.x-RNA.bx)/RNA.ax,la=(2*Math.atan(Math.exp((q.y-RNA.by)/RNA.ay))-Math.PI/2)*180/Math.PI,sel={x:q.x,y:q.y,name:null};wfSel=sel;wfPanel();
+ gsiName(la,lo).then(n=>{if(wfSel!==sel)return;sel.name=n===undefined?null:(n||"湖上");wfPanel()})}
+function wfPanel(){const el=document.getElementById("wfp"),sv=$("#v-wx")&&$("#v-wx").querySelector("svg");if(!sv)return;let dot=sv.querySelector("#wfsel");
+ if(!wfOn||!wfSel){if(dot)dot.remove();if(el)el.innerHTML="";return}
+ if(!dot){dot=document.createElementNS("http://www.w3.org/2000/svg","circle");dot.id="wfsel";dot.setAttribute("r","9");dot.setAttribute("fill","#fff");dot.setAttribute("stroke","#222");dot.setAttribute("stroke-width","4");dot.style.pointerEvents="none";sv.appendChild(dot)}
+ dot.setAttribute("cx",wfSel.x);dot.setAttribute("cy",wfSel.y);if(!el)return;
+ if(!wgD||!wgD.time){el.innerHTML=`<div class="card" style="margin-top:8px">風の予報を読み込み中です…</div>`;return}
+ const T=wgD.time,pd=n=>String(n).padStart(2,"0"),nd=new Date(),nowK=`${nd.getFullYear()}-${pd(nd.getMonth()+1)}-${pd(nd.getDate())}T${pd(nd.getHours())}:00`;let i0=T.indexOf(nowK);if(i0<0)i0=0;
+ const a=Math.max(0,i0-3),b=T.length-1,X=[];for(let i=a;i<=b;i++){const r=wfAtT(wfSel.x,wfSel.y,i);if(r)X.push({i,t:T[i],...r})}if(!X.length){el.innerHTML="";return}
+ const selT=wxD&&wxD[0]&&wxD[0].hourly.time[wxK]?wxD[0].hourly.time[wxK].slice(0,13):nowK.slice(0,13),cur=X.find(x=>x.t.slice(0,13)===selT)||X.find(x=>x.i===i0)||X[0];
+ const fut=X.filter(x=>x.i>=i0&&x.i<i0+12),mxS=fut.reduce((m,x)=>x.s>m.s?x:m,fut[0]||cur),mxG=fut.filter(x=>x.g!=null).reduce((m,x)=>!m||x.g>m.g?x:m,null),hh=t=>+t.slice(11,13);
+ const W=360,H=150,L=26,R=6,Tp=10,Bt=20,ym=Math.max(8,Math.ceil(Math.max(...X.map(x=>Math.max(x.s,x.g||0)))+1)),xs=k=>L+(W-L-R)*(k/(X.length-1||1)),ys=v=>Tp+(H-Tp-Bt)*(1-v/ym);
+ let sv2=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block;touch-action:pan-y" id="wfch">`;
+ for(let v=0;v<=ym;v+=ym>12?5:2){sv2+=`<line x1="${L}" x2="${W-R}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line,#dde3ea)" stroke-width="1"/><text x="${L-4}" y="${ys(v)+4}" font-size="10" text-anchor="end" fill="var(--sub)">${v}</text>`}
+ const pi=X.findIndex(x=>x.i>=i0);if(pi>0)sv2+=`<rect x="${L}" y="${Tp}" width="${xs(pi)-L}" height="${H-Tp-Bt}" fill="var(--sml)" opacity=".6"/>`;
+ X.forEach((x,k)=>{if(hh(x.t)%3===0){sv2+=`<text x="${xs(k)}" y="${H-5}" font-size="10" text-anchor="middle" fill="var(--sub)">${hh(x.t)===0?`${+x.t.slice(8,10)}日`:hh(x.t)+"時"}</text>`}});
+ const ci=X.indexOf(cur);sv2+=`<line x1="${xs(ci)}" x2="${xs(ci)}" y1="${Tp}" y2="${H-Bt}" stroke="var(--tx)" stroke-width="2"/>`;
+ if(X.some(x=>x.g!=null))sv2+=`<polyline points="${X.map((x,k)=>x.g==null?"":`${xs(k)},${ys(x.g)}`).join(" ")}" fill="none" stroke="#d9822b" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+ sv2+=`<polyline points="${X.map((x,k)=>`${xs(k)},${ys(x.s)}`).join(" ")}" fill="none" stroke="#6b7a88" stroke-width="2"/>`;
+ X.forEach((x,k)=>{if(hh(x.t)%2)return;const c=wfCol(x.s),cx=xs(k),cy=ys(x.s);sv2+=`<g transform="translate(${cx},${cy})"><circle r="7.5" fill="rgb(${c})" stroke="#fff" stroke-width="1.5"/><path d="M0,-4.5 L3,3 L0,1.5 L-3,3 Z" fill="#fff" transform="rotate(${(x.d+180)%360})"/></g>`});
+ sv2+=`</svg>`;
+ const lab=t=>`${+t.slice(5,7)}/${+t.slice(8,10)} ${hh(t)}時`;
+ el.innerHTML=`<div class="card" style="margin-top:8px;padding:10px 12px"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;flex:1">${esc(wfSel.name||"選んだ場所")}の風</b><button id="wfx" style="padding:2px 10px">閉じる</button></div>
+ <div style="font-size:15px;margin-top:4px">${lab(cur.t)} ${dirN(cur.d)} <b style="font-size:22px">${cur.s.toFixed(1)}</b>m/s${cur.g!=null?` <span style="color:${cur.g>=10?"#d33":cur.g>=7?"#d9822b":"var(--sub)"};font-weight:700">瞬間${cur.g.toFixed(1)}m/s</span>`:""}</div>
+ ${fut.length?`<div class="note" style="margin-top:2px">この先12時間の最大: 平均${mxS.s.toFixed(1)}m/s(${hh(mxS.t)}時)${mxG?`・瞬間${mxG.g.toFixed(1)}m/s(${hh(mxG.t)}時)`:""}</div>`:""}
+ ${sv2}<div class="note"><b style="color:#6b7a88">━</b> 平均風速　<b style="color:#d9822b">┅</b> 瞬間風速(m/s)。グラフをタップするとその時刻のマップに切り替わります。風の値は5km間隔の予報から補ったものです。</div></div>`;
+ $("#wfx").onclick=()=>{wfSel=null;wfPanel()};
+ const ch=$("#wfch");ch.onclick=e=>{const r=ch.getBoundingClientRect(),xx=(e.clientX-r.left)/r.width*W,k=Math.max(0,Math.min(X.length-1,Math.round((xx-L)/((W-L-R)/(X.length-1||1))))),t=X[k].t.slice(0,13);if(!wxD)return;const j=wxD[0].hourly.time.findIndex(z=>z.slice(0,13)===t);if(j>=0){wxK=j;const sl=$("#wsl");if(sl)sl.value=j;wxPaint()}}}
 const MUNI={"25201":"大津市","25202":"彦根市","25203":"長浜市","25204":"近江八幡市","25206":"草津市","25207":"守山市","25208":"栗東市","25209":"甲賀市","25210":"野洲市","25211":"湖南市","25212":"高島市","25213":"東近江市","25214":"米原市","25383":"日野町","25384":"竜王町","25425":"愛荘町","25441":"豊郷町","25442":"甲良町","25443":"多賀町",
  "26101":"京都市北区","26102":"京都市上京区","26103":"京都市左京区","26104":"京都市中京区","26105":"京都市東山区","26106":"京都市下京区","26107":"京都市南区","26108":"京都市右京区","26109":"京都市伏見区","26110":"京都市山科区","26111":"京都市西京区","18202":"敦賀市"},GSIC={};
 function tapLL(e,sv){const m=sv.getScreenCTM();if(!m)return null;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),lo=(q.x-RNA.bx)/RNA.ax,mm=(q.y-RNA.by)/RNA.ay;return{la:(2*Math.atan(Math.exp(mm))-Math.PI/2)*180/Math.PI,lo}}
@@ -333,7 +363,7 @@ function pinsSvg(k){const G=wxGeo();let g="";
  return g}
 function wxLab(k){if(!wxD)return"";const t=wxD[0].hourly.time[k],td=wxD[0].current.time.slice(0,10),dd=Math.round((new Date(t.slice(0,10))-new Date(td))/864e5),n=nowIdx();
  return`${{"-2":"一昨日","-1":"昨日","0":"今日","1":"明日"}[dd]||t.slice(5,10)} ${+t.slice(11,13)}時 ${k===n?"(いま)":k<n?"(過去)":"(予報)"}`}
-function wxPaint(){if(!wxD)return;const k=wxK;if(wfOn){wfBuild(k);const f=$("#wxf");if(f)f.innerHTML=wfSvg();if(!wfRaf)wfStart()}
+function wxPaint(){if(!wxD)return;const k=wxK;if(wfOn){wfBuild(k);const f=$("#wxf");if(f)f.innerHTML=wfSvg();if(!wfRaf)wfStart();wfPanel()}
  const a=$("#wxs"),b=$("#wxp"),l=$("#wlab"),sl=$("#wsl");rnPaintOnly();if(a)a.innerHTML=shoreSvg(k);if(b)b.innerHTML=wpOn?pinsSvg(k):"";if(l)l.textContent=wxLab(k);if(sl)sl.value=k}
 function wx(){
  rnStop();loadTn();loadRn();if(wfOn)wgLoad();
@@ -364,6 +394,7 @@ function wx(){
   <div class="row"><button class="${wxMode==="h"?"pri":""}" id="wmh">1時間ごと(48時間前から)</button><button class="${wxMode==="d"?"pri":""}" id="wmd">日ごとの記録</button></div>
   <div class="tb">${body}</div>${tnD?TNNOTE:""}</div></div>`}
  $("#v-wx").innerHTML=`<div id="wxm" class="${sh?"op":""}"><div style="position:relative"><svg viewBox="${!wxNew?`-90 -10 ${W+190} ${H+20}`:wxSouth?`-75 ${(505-145*(H+20)*1.1/((W+190)*1.1+45)*(290/290)).toFixed(1)} 290 ${(290*(H+20)*1.1/((W+190)*1.1+45)).toFixed(1)}`:`${-90-(W+190)*.05} ${-10-(H+20)*.05} ${(W+190)*1.1+45} ${(H+20)*1.1}`}" style="background:var(--land);border-radius:12px">${g}</svg>${wfOn?`<canvas id="wfc" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:12px"></canvas>`:""}${rnLeg()}${wxNew?`<button id="wsb" class="${wxSouth?"pri":""}" style="position:absolute;right:10px;bottom:10px">${wxSouth?"全体に戻す":"南湖拡大"}</button>`:""}</div>
+  ${wfOn?'<div id="wfp"></div>':""}
   ${rnCtl()}
   <div class="row" style="margin-top:8px"><button id="wnow">いま</button><button id="wm">−1時間</button><input type="range" id="wsl" min="0" max="${N-1}" value="${K}" style="flex:1;min-width:120px"><button id="wp">+1時間</button></div>
   <div><b id="wlab">${wxLab(K)}</b></div>
@@ -374,7 +405,7 @@ function wx(){
  {const sv=$("#v-wx").querySelector("svg");if(sv)sv.onclick=e=>{const p=e.target.closest&&e.target.closest("g.pin");if(p){wxSel=+p.dataset.i;wx()}else if(wfOn&&wfF)wfTip(e,sv);else if(rnOn)rnTip(e,sv)}}
  {const sl=$("#wsl");if(sl){sl.oninput=e=>{wxK=+e.target.value;wxPaint()};
   $("#wnow").onclick=()=>{wxK=nowIdx();wxPaint()};$("#wm").onclick=()=>{wxK=Math.max(0,wxK-1);wxPaint()};$("#wp").onclick=()=>{wxK=Math.min(N-1,wxK+1);wxPaint()};
-  $("#wwv").onclick=()=>{wxOn=!wxOn;wx()};if($("#wsb"))$("#wsb").onclick=()=>{wxSouth=!wxSouth;try{localStorage.setItem("biwa_ws",wxSouth?"1":"0")}catch(e){}wx()};$("#wmv").onclick=()=>{wxNew=!wxNew;try{localStorage.setItem("biwa_mv",wxNew?"new":"old")}catch(e){}wx()};{wfStart();{const b=$("#wwp");if(b)b.onclick=()=>{wpOn=!wpOn;if(!wpOn)wxSel=-1;try{localStorage.setItem("biwa_wp",wpOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wwf");if(b)b.onclick=()=>{wfOn=!wfOn;if(wfOn){rnStop();rnOn=false;thOn=false}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0");localStorage.setItem("biwa_rn",rnOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wth");if(b)b.onclick=()=>{rnStop();thOn=!thOn;if(thOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(thOn){rnAt=0;loadRn()}wx()}}rnBind();rnPt();const b=$("#wrn");if(b)b.onclick=()=>{rnStop();rnOn=!rnOn;if(rnOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_rn",rnOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(rnOn){rnAt=0;loadRn()}wx()}}}}
+  $("#wwv").onclick=()=>{wxOn=!wxOn;wx()};if($("#wsb"))$("#wsb").onclick=()=>{wxSouth=!wxSouth;try{localStorage.setItem("biwa_ws",wxSouth?"1":"0")}catch(e){}wx()};$("#wmv").onclick=()=>{wxNew=!wxNew;try{localStorage.setItem("biwa_mv",wxNew?"new":"old")}catch(e){}wx()};{wfStart();wfPanel();{const b=$("#wwp");if(b)b.onclick=()=>{wpOn=!wpOn;if(!wpOn)wxSel=-1;try{localStorage.setItem("biwa_wp",wpOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wwf");if(b)b.onclick=()=>{wfOn=!wfOn;if(wfOn){rnStop();rnOn=false;thOn=false}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0");localStorage.setItem("biwa_rn",rnOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wth");if(b)b.onclick=()=>{rnStop();thOn=!thOn;if(thOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(thOn){rnAt=0;loadRn()}wx()}}rnBind();rnPt();const b=$("#wrn");if(b)b.onclick=()=>{rnStop();rnOn=!rnOn;if(rnOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_rn",rnOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(rnOn){rnAt=0;loadRn()}wx()}}}}
  {const c=$("#wxc");if(c)c.onclick=()=>{wxSel=-1;wx()}}
  {const h=$("#wmh"),d=$("#wmd");if(h){h.onclick=()=>{wxMode="h";wx()};d.onclick=()=>{wxMode="d";wx()}}}
  {const r=$("#wxu");if(r)r.onclick=()=>{wxAt=0;loadWx()}}
