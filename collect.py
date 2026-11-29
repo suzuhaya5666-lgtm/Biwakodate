@@ -163,7 +163,9 @@ def collect_wind_grid():
     if isinstance(j, dict):
         j = [j]
     t = j[0]["hourly"]["time"]
-    print("風マップの項目:", sorted(j[0]["hourly"].keys()))
+    h0 = j[0]["hourly"]
+    print("風マップの項目:", sorted(h0.keys()))
+    print("例(地点1):", [(h0.get("wind_speed_10m_jma_seamless") or [None])[k] for k in range(48, 54)], [(h0.get("wind_speed_10m_ecmwf_ifs025") or [None])[k] for k in range(48, 54)], [(h0.get("wind_gusts_10m_ecmwf_ifs025") or [None])[k] for k in range(48, 54)])
 
     def col(h, name, model):
         return h.get(f"{name}_{model}") or h.get(name) or []
@@ -179,9 +181,9 @@ def collect_wind_grid():
             b = eg[k] if k < len(eg) else None
             if v is None:
                 gs.append(None)
-            elif a is not None and b is not None and a >= 1:
-                # 突風の倍率(同じモデルの瞬間÷平均)を、気象庁モデルの平均風速に掛ける
-                gs.append(round(v * min(max(b / a, 1.0), 3.0), 1))
+            elif a is not None and b is not None:
+                # 同じモデルの「瞬間と平均の差」を、気象庁モデルの平均風速に足す
+                gs.append(round(v + min(max(b - a, 0.0), 12.0), 1))
             elif b is not None:
                 gs.append(round(max(b, v), 1))
             else:
