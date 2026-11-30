@@ -1,0 +1,24 @@
+name: level_hist
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/level_hist.yml", "tools/fetch_level_hist.py"]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python tools/fetch_level_hist.py 2023 2023
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/history
+          if ! git diff --cached --quiet; then
+            git commit -m "add biwako level history"
+            git pull --rebase && git push
+          fi
