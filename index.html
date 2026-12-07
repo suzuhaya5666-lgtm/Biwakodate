@@ -288,13 +288,13 @@ function ccRain(day){const {k,h0}=ccHours(day),out=[];if(!wxD)return null;
  WXP.forEach((w,i)=>{const H=wxD[i]&&wxD[i].hourly;if(!H)return;let s=0,n=0,pk=-1,ph=null;H.time.forEach((t,j)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;const v=H.precipitation[j];if(v==null)return;s+=v;n++;if(v>pk){pk=v;ph=+t.slice(11,13)}});if(n)out.push({name:w[0],x:w[4],y:w[5],sum:s,peak:pk,ph})});
  if(!out.length)return null;const mx=out.reduce((a,b)=>b.sum>a.sum?b:a);return{pts:out,max:mx}}
 function ccWind(day){const {k,h0}=ccHours(day);if(!wxD)return null;const pts=[];
- WXP.forEach((w,i)=>{const H=wxD[i]&&wxD[i].hourly;if(!H)return;let b=null;H.time.forEach((t,j)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;const sp=H.wind_speed_10m[j];if(sp==null)return;const g=gustFor(i,t,sp,H.wind_gusts_10m?H.wind_gusts_10m[j]:null);const v=g==null?sp:g;if(!b||v>b.v)b={v,sp,g,h:+t.slice(11,13),d:H.wind_direction_10m[j]}});if(b)pts.push({name:w[0],x:w[4],y:w[5],...b})});
+ WXP.forEach((w,i)=>{const H=wxD[i]&&wxD[i].hourly;if(!H)return;let b=null;H.time.forEach((t,j)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;const sp=H.wind_speed_10m[j];if(sp==null)return;if(!b||sp>b.v)b={v:sp,sp,h:+t.slice(11,13),d:H.wind_direction_10m[j]}});if(b)pts.push({name:w[0],x:w[4],y:w[5],...b})});
  if(!pts.length)return null;let mx=null;const P=wgPts();
- if(P&&wgD&&wgD.time)wgD.time.forEach((t,ti)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;P.forEach((q,i)=>{const s=wgD.s[i][ti],g=wgD.g&&wgD.g[i]?wgD.g[i][ti]:null;if(s==null)return;const v=g==null?s:Math.max(g,s);if(!mx||v>mx.v)mx={v,sp:s,g,h:+t.slice(11,13),x:q[0],y:q[1],d:wgD.d[i][ti],grid:true}})});
+ if(P&&wgD&&wgD.time)wgD.time.forEach((t,ti)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;P.forEach((q,i)=>{const s=wgD.s[i][ti];if(s==null)return;if(!mx||s>mx.v)mx={v:s,sp:s,h:+t.slice(11,13),x:q[0],y:q[1],d:wgD.d[i][ti],grid:true}})});
  const pm=pts.reduce((a,b)=>b.v>a.v?b:a);if(!mx||pm.v>mx.v)mx={...pm,grid:false};mx.name=mx.grid?ccNear(mx.x,mx.y)+"付近":mx.name;return{pts,max:mx}}
-const ccWCol=v=>v>=15?"#a4161a":v>=10?"#e5533d":v>=6?"#f2994a":v>=3?"#2ea054":"#6070a8";
+const ccWCol=v=>v>=8?"#a4161a":v>=6?"#e5533d":v>=4?"#f2994a":v>=2?"#2ea054":"#6070a8";
 const ccRCol=v=>v>=50?"#7c1d6f":v>=20?"#d1242f":v>=5?"#1f6feb":v>=1?"#3b82c4":"#8a94a6";
-function ccHead(kind,v){return kind==="wind"?(v>=15?"強風に注意":v>=10?"風が強まります":v>=6?"やや風があります":"風は穏やか"):(v>=50?"大雨に注意":v>=20?"雨が強まります":v>=5?"雨の予報":v>=1?"小雨の予報":"雨の心配なし")}
+function ccHead(kind,v){return kind==="wind"?(v>=10?"強風に注意":v>=7?"風が強まります":v>=4?"やや風があります":"風は穏やか"):(v>=50?"大雨に注意":v>=20?"雨が強まります":v>=5?"雨の予報":v>=1?"小雨の予報":"雨の心配なし")}
 function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(day);if(!R)return null;const dt=ccDate(day),h0=ccHours(day).h0;
  const W=1200,H=630,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d"),F=(s,b)=>`${b?"700 ":""}${s}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`;
  const gr=g.createLinearGradient(0,0,0,H);if(kind==="wind"){gr.addColorStop(0,"#5aa9e6");gr.addColorStop(1,"#2f6fb0")}else{gr.addColorStop(0,"#6b7fa8");gr.addColorStop(1,"#3c4a6b")}g.fillStyle=gr;g.fillRect(0,0,W,H);
@@ -304,7 +304,7 @@ function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(day);if(!R)re
  const txt=(s,x,y,f,col,al)=>{g.font=f;g.fillStyle=col;g.textAlign=al||"left";g.textBaseline="alphabetic";g.fillText(s,x,y);return g.measureText(s).width};
  const reps=R.pts.filter(p=>CC_REP.includes(p.name)),mxv=kind==="wind"?R.max.v:R.max.sum;
  reps.forEach(p=>{const w=WXP.find(q=>q[0]===p.name),[cx,cy]=P(p.x,p.y),side=w?w[3]:"r";
-  let l1,l2,col;if(kind==="wind"){col=ccWCol(p.v);l1=`${p.name} 瞬間${Math.round(p.v)}m/s`;l2=`${p.h}時ごろ(平均${Math.round(p.sp)})`;
+  let l1,l2,col;if(kind==="wind"){col=ccWCol(p.v);l1=`${p.name} ${p.v.toFixed(1)}m/s`;l2=`${p.h}時ごろ`;
    const a=(p.d+180)*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a),L=16+Math.min(p.v,15)*0.9;g.strokeStyle=col;g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(cx-dx*L,cy-dy*L);g.lineTo(cx+dx*L,cy+dy*L);g.stroke();
    const tx=cx+dx*L,ty=cy+dy*L;g.fillStyle=col;g.beginPath();g.moveTo(tx+dx*6,ty+dy*6);g.lineTo(tx-dx*12-dy*10,ty-dy*12+dx*10);g.lineTo(tx-dx*12+dy*10,ty-dy*12-dx*10);g.closePath();g.fill()}
   else{col=ccRCol(p.sum);l1=`${p.name} ${p.sum<0.5&&p.sum>0?"0.5未満":Math.round(p.sum)}mm`;l2=p.sum>=1?`強いのは${p.ph}時ごろ`:"";g.fillStyle=col;g.beginPath();g.arc(cx,cy,9,0,7);g.fill()}
@@ -314,8 +314,8 @@ function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(day);if(!R)re
  const x0=690;txt(kind==="wind"?"琵琶湖の風の予想":"琵琶湖の雨の予想",x0,100,F(44,1),kind==="wind"?"#1d5fa0":"#3c4a6b");
  txt(`${dt.lab} ${h0?h0+"時〜24時":"0時〜24時"}`,x0,148,F(28),"#5a6472");
  txt(ccHead(kind,mxv),x0,225,F(56,1),kind==="wind"?ccWCol(mxv):ccRCol(mxv));
- if(kind==="wind"){txt("一番強いところ",x0,295,F(26),"#5a6472");let w=txt(String(Math.round(R.max.v)),x0,385,F(96,1),ccWCol(R.max.v));txt("m/s(瞬間)",x0+w+8,385,F(30,1),ccWCol(R.max.v));
-  txt(`${R.max.name} ${R.max.h}時ごろ`,x0,435,F(30,1),"#333");txt(`平均風速は${Math.round(R.max.sp)}m/s`,x0,475,F(24),"#5a6472")}
+ if(kind==="wind"){txt("一番強いところ",x0,295,F(26),"#5a6472");let w=txt(R.max.v.toFixed(1),x0,385,F(96,1),ccWCol(R.max.v));txt("m/s",x0+w+8,385,F(34,1),ccWCol(R.max.v));
+  txt(`${R.max.name} ${R.max.h}時ごろ`,x0,435,F(30,1),"#333");txt("平均風速(10分間の平均)の予報です",x0,475,F(24),"#5a6472")}
  else{txt("一番多いところ(24時間雨量)",x0,295,F(26),"#5a6472");let w=txt(String(Math.round(R.max.sum)),x0,385,F(96,1),ccRCol(R.max.sum));txt("mm",x0+w+8,385,F(34,1),ccRCol(R.max.sum));
   txt(R.max.name+(R.max.sum>=1?` 強いのは${R.max.ph}時ごろ`:""),x0,435,F(30,1),"#333");txt(`1時間の最大 ${R.max.peak.toFixed(1)}mm`,x0,475,F(24),"#5a6472")}
  g.strokeStyle="#e5e9ef";g.lineWidth=2;g.beginPath();g.moveTo(x0,515);g.lineTo(W-60,515);g.stroke();
@@ -323,7 +323,7 @@ function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(day);if(!R)re
  txt("琵琶湖観測データ / 予報: Open-Meteo",x0,575,F(19),"#8a94a6");
  return{c,R,dt,h0}}
 function ccText(o,kind){const {R,dt,h0}=o,m=R.max,hr=h0?`${h0}時以降`:"";
- if(kind==="wind")return`【琵琶湖の風 ${dt.lab}${hr}】\n${ccHead("wind",m.v)}\n最大瞬間${Math.round(m.v)}m/s(${m.name} ${m.h}時ごろ)\n各地の最大瞬間(m/s): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.v)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/";
+ if(kind==="wind")return`【琵琶湖の風 ${dt.lab}${hr}】\n${ccHead("wind",m.v)}\n最大風速${m.v.toFixed(1)}m/s(${m.name} ${m.h}時ごろ)\n各地の最大風速(m/s): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${p.v.toFixed(1)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/";
  return`【琵琶湖の雨 ${dt.lab}${hr}】\n${ccHead("rain",m.sum)}\n最大${Math.round(m.sum)}mm(${m.name})\n各地の雨量(mm): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.sum)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/"}
 async function ccOpen(kind){ccKind=kind;if(!wgD){wgAt=0;await wgLoad()}if(!wxD)await loadWx();ccShow()}
 function ccShow(){let m=document.getElementById("ccm");if(!m){m=document.createElement("div");m.id="ccm";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;overflow:auto;padding:16px";document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()}}
