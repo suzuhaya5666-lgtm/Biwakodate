@@ -278,6 +278,65 @@ function wfAtT(x,y,ti){const P=wgPts();if(!P)return null;let w=0,s=0,u=0,v=0,gw=
 function gustFor(i,tm,sp,raw){/* 地点の瞬間風速: 風マップ用の補正済みデータを優先(平均と別モデルの食い違いを防ぐ) */
  if(wgD&&wgD.time&&wgD.g&&WXP[i]){const ti=wgD.time.indexOf(String(tm).slice(0,16));if(ti>=0){const r=wfAtT(WXP[i][4],WXP[i][5],ti);if(r&&r.g!=null)return Math.max(r.g-r.s,0)+sp}}
  return raw==null?null:Math.max(raw,sp)}
+/* 注意カード(雨・風): ポスト用の画像を端末内で作る。自分用 */
+const CC_REP=["海津大崎","安曇川","彦根","沖島","琵琶湖大橋","プリンスホテル前"],CC_WD="日月火水木金土";
+let ccKind="wind",ccDay=0;
+function ccDate(off){const d=new Date();d.setDate(d.getDate()+off);const p=n=>String(n).padStart(2,"0");return{key:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,lab:`${d.getMonth()+1}/${d.getDate()}(${CC_WD[d.getDay()]})`}}
+function ccNear(x,y){let b=null,bd=1e9;WXP.forEach(w=>{const d=(w[4]-x)**2+(w[5]-y)**2;if(d<bd){bd=d;b=w[0]}});return b}
+function ccHours(day){/* その日の対象時刻(今日は今の時刻から) */const k=ccDate(day).key,h0=day===0?new Date().getHours():0;return{k,h0}}
+function ccRain(day){const {k,h0}=ccHours(day),out=[];if(!wxD)return null;
+ WXP.forEach((w,i)=>{const H=wxD[i]&&wxD[i].hourly;if(!H)return;let s=0,n=0,pk=-1,ph=null;H.time.forEach((t,j)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;const v=H.precipitation[j];if(v==null)return;s+=v;n++;if(v>pk){pk=v;ph=+t.slice(11,13)}});if(n)out.push({name:w[0],x:w[4],y:w[5],sum:s,peak:pk,ph})});
+ if(!out.length)return null;const mx=out.reduce((a,b)=>b.sum>a.sum?b:a);return{pts:out,max:mx}}
+function ccWind(day){const {k,h0}=ccHours(day);if(!wxD)return null;const pts=[];
+ WXP.forEach((w,i)=>{const H=wxD[i]&&wxD[i].hourly;if(!H)return;let b=null;H.time.forEach((t,j)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;const sp=H.wind_speed_10m[j];if(sp==null)return;const g=gustFor(i,t,sp,H.wind_gusts_10m?H.wind_gusts_10m[j]:null);const v=g==null?sp:g;if(!b||v>b.v)b={v,sp,g,h:+t.slice(11,13),d:H.wind_direction_10m[j]}});if(b)pts.push({name:w[0],x:w[4],y:w[5],...b})});
+ if(!pts.length)return null;let mx=null;const P=wgPts();
+ if(P&&wgD&&wgD.time)wgD.time.forEach((t,ti)=>{if(t.slice(0,10)!==k||+t.slice(11,13)<h0)return;P.forEach((q,i)=>{const s=wgD.s[i][ti],g=wgD.g&&wgD.g[i]?wgD.g[i][ti]:null;if(s==null)return;const v=g==null?s:Math.max(g,s);if(!mx||v>mx.v)mx={v,sp:s,g,h:+t.slice(11,13),x:q[0],y:q[1],d:wgD.d[i][ti],grid:true}})});
+ const pm=pts.reduce((a,b)=>b.v>a.v?b:a);if(!mx||pm.v>mx.v)mx={...pm,grid:false};mx.name=mx.grid?ccNear(mx.x,mx.y)+"付近":mx.name;return{pts,max:mx}}
+const ccWCol=v=>v>=15?"#a4161a":v>=10?"#e5533d":v>=6?"#f2994a":v>=3?"#2ea054":"#6070a8";
+const ccRCol=v=>v>=50?"#7c1d6f":v>=20?"#d1242f":v>=5?"#1f6feb":v>=1?"#3b82c4":"#8a94a6";
+function ccHead(kind,v){return kind==="wind"?(v>=15?"強風に注意":v>=10?"風が強まります":v>=6?"やや風があります":"風は穏やか"):(v>=50?"大雨に注意":v>=20?"雨が強まります":v>=5?"雨の予報":v>=1?"小雨の予報":"雨の心配なし")}
+function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(day);if(!R)return null;const dt=ccDate(day),h0=ccHours(day).h0;
+ const W=1200,H=630,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d"),F=(s,b)=>`${b?"700 ":""}${s}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`;
+ const gr=g.createLinearGradient(0,0,0,H);if(kind==="wind"){gr.addColorStop(0,"#5aa9e6");gr.addColorStop(1,"#2f6fb0")}else{gr.addColorStop(0,"#6b7fa8");gr.addColorStop(1,"#3c4a6b")}g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle="#fff";g.beginPath();g.roundRect(30,30,W-60,H-60,28);g.fill();
+ const sc=0.76,ox=175,oy=50,P=(x,y)=>[ox+x*sc,oy+y*sc];
+ g.beginPath();LAKE.forEach((p,i)=>{const q=P(p[0],p[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath();g.fillStyle="#d6e8f8";g.fill();g.strokeStyle="#78a0c8";g.lineWidth=2;g.stroke();
+ const txt=(s,x,y,f,col,al)=>{g.font=f;g.fillStyle=col;g.textAlign=al||"left";g.textBaseline="alphabetic";g.fillText(s,x,y);return g.measureText(s).width};
+ const reps=R.pts.filter(p=>CC_REP.includes(p.name)),mxv=kind==="wind"?R.max.v:R.max.sum;
+ reps.forEach(p=>{const w=WXP.find(q=>q[0]===p.name),[cx,cy]=P(p.x,p.y),side=w?w[3]:"r";
+  let l1,l2,col;if(kind==="wind"){col=ccWCol(p.v);l1=`${p.name} 瞬間${Math.round(p.v)}m/s`;l2=`${p.h}時ごろ(平均${Math.round(p.sp)})`;
+   const a=(p.d+180)*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a),L=16+Math.min(p.v,15)*0.9;g.strokeStyle=col;g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(cx-dx*L,cy-dy*L);g.lineTo(cx+dx*L,cy+dy*L);g.stroke();
+   const tx=cx+dx*L,ty=cy+dy*L;g.fillStyle=col;g.beginPath();g.moveTo(tx+dx*6,ty+dy*6);g.lineTo(tx-dx*12-dy*10,ty-dy*12+dx*10);g.lineTo(tx-dx*12+dy*10,ty-dy*12-dx*10);g.closePath();g.fill()}
+  else{col=ccRCol(p.sum);l1=`${p.name} ${p.sum<0.5&&p.sum>0?"0.5未満":Math.round(p.sum)}mm`;l2=p.sum>=1?`強いのは${p.ph}時ごろ`:"";g.fillStyle=col;g.beginPath();g.arc(cx,cy,9,0,7);g.fill()}
+  g.font=F(24,1);const w1=g.measureText(l1).width;g.font=F(20);const w2=g.measureText(l2).width,wm=Math.max(w1,w2),left=side==="r"?cx+28:cx-28-wm;
+  txt(l1,left,cy-6,F(24,1),col);if(l2)txt(l2,left,cy+20,F(20),"#5a6472")});
+ /* 観測内の最大の場所に印 */{const [cx,cy]=P(R.max.x,R.max.y);g.strokeStyle="#d1242f";g.lineWidth=4;g.beginPath();g.arc(cx,cy,16,0,7);g.stroke()}
+ const x0=690;txt(kind==="wind"?"琵琶湖の風の予想":"琵琶湖の雨の予想",x0,100,F(44,1),kind==="wind"?"#1d5fa0":"#3c4a6b");
+ txt(`${dt.lab} ${h0?h0+"時〜24時":"0時〜24時"}`,x0,148,F(28),"#5a6472");
+ txt(ccHead(kind,mxv),x0,225,F(56,1),kind==="wind"?ccWCol(mxv):ccRCol(mxv));
+ if(kind==="wind"){txt("一番強いところ",x0,295,F(26),"#5a6472");let w=txt(String(Math.round(R.max.v)),x0,385,F(96,1),ccWCol(R.max.v));txt("m/s(瞬間)",x0+w+8,385,F(30,1),ccWCol(R.max.v));
+  txt(`${R.max.name} ${R.max.h}時ごろ`,x0,435,F(30,1),"#333");txt(`平均風速は${Math.round(R.max.sp)}m/s`,x0,475,F(24),"#5a6472")}
+ else{txt("一番多いところ(24時間雨量)",x0,295,F(26),"#5a6472");let w=txt(String(Math.round(R.max.sum)),x0,385,F(96,1),ccRCol(R.max.sum));txt("mm",x0+w+8,385,F(34,1),ccRCol(R.max.sum));
+  txt(R.max.name+(R.max.sum>=1?` 強いのは${R.max.ph}時ごろ`:""),x0,435,F(30,1),"#333");txt(`1時間の最大 ${R.max.peak.toFixed(1)}mm`,x0,475,F(24),"#5a6472")}
+ g.strokeStyle="#e5e9ef";g.lineWidth=2;g.beginPath();g.moveTo(x0,515);g.lineTo(W-60,515);g.stroke();
+ txt("○ は一番"+(kind==="wind"?"強い":"多い")+"ところ。予報からの推定です",x0,548,F(19),"#5a6472");
+ txt("琵琶湖観測データ / 予報: Open-Meteo",x0,575,F(19),"#8a94a6");
+ return{c,R,dt,h0}}
+function ccText(o,kind){const {R,dt,h0}=o,m=R.max,hr=h0?`${h0}時以降`:"";
+ if(kind==="wind")return`【琵琶湖の風 ${dt.lab}${hr}】\n${ccHead("wind",m.v)}\n最大瞬間${Math.round(m.v)}m/s(${m.name} ${m.h}時ごろ)\n各地の最大瞬間(m/s): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.v)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/";
+ return`【琵琶湖の雨 ${dt.lab}${hr}】\n${ccHead("rain",m.sum)}\n最大${Math.round(m.sum)}mm(${m.name})\n各地の雨量(mm): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.sum)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/"}
+async function ccOpen(kind){ccKind=kind;if(!wgD){wgAt=0;await wgLoad()}if(!wxD)await loadWx();ccShow()}
+function ccShow(){let m=document.getElementById("ccm");if(!m){m=document.createElement("div");m.id="ccm";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;overflow:auto;padding:16px";document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()}}
+ const o=ccDraw(ccKind,ccDay),B=(id,l,on)=>`<button id="${id}" class="${on?"pri":""}" style="flex:1">${l}</button>`;
+ m.innerHTML=`<div style="background:#fff;border-radius:12px;padding:12px;max-width:640px;margin:0 auto"><div style="display:flex;gap:6px">${B("ccw","風",ccKind==="wind")}${B("ccr","雨",ccKind==="rain")}<span style="width:8px"></span>${B("cc0","今日",ccDay===0)}${B("cc1","明日",ccDay===1)}</div>
+  ${o?`<img id="cci" src="${o.c.toDataURL("image/png")}" style="width:100%;margin-top:8px;border-radius:8px;border:1px solid #ddd"><p class="note">画像を長押しで保存もできます。</p>
+  <div style="display:flex;gap:6px"><button id="ccs" class="pri" style="flex:1">画像を保存・共有</button><button id="cct" style="flex:1">ポスト文をコピー</button></div>
+  <textarea id="ccx" style="width:100%;height:120px;margin-top:8px;font-size:13px">${esc(ccText(o,ccKind))}</textarea>`:`<p class="note">予報を読み込めませんでした。少し待ってからもう一度開いてください。</p>`}
+  <div style="display:flex;margin-top:6px"><button id="ccc" style="flex:1">閉じる</button></div></div>`;
+ $("#ccw").onclick=()=>{ccKind="wind";ccShow()};$("#ccr").onclick=()=>{ccKind="rain";ccShow()};$("#cc0").onclick=()=>{ccDay=0;ccShow()};$("#cc1").onclick=()=>{ccDay=1;ccShow()};$("#ccc").onclick=()=>m.remove();
+ if(!o)return;const name=`biwako_${ccKind}_${ccDate(ccDay).key}.png`;
+ $("#ccs").onclick=()=>o.c.toBlob(async b=>{const f=new File([b],name,{type:"image/png"});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==="AbortError")return}const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click()},"image/png");
+ $("#cct").onclick=async()=>{const t=$("#ccx").value;try{await navigator.clipboard.writeText(t);$("#cct").textContent="コピーしました"}catch(e){$("#ccx").select()}}}
 function wfTip(e,sv){const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());["wftip","wfdot"].forEach(id=>{const x=document.getElementById(id);if(x)x.remove()});
  const lo=(q.x-RNA.bx)/RNA.ax,la=(2*Math.atan(Math.exp((q.y-RNA.by)/RNA.ay))-Math.PI/2)*180/Math.PI,sel={x:q.x,y:q.y,name:null};wfSel=sel;wfPanel();
  gsiName(la,lo).then(n=>{if(wfSel!==sel)return;sel.name=n===undefined?null:(n||"湖上");wfPanel()})}
@@ -434,13 +493,14 @@ function wx(){
   <div class="row" style="margin-top:8px"><button id="wnow">いま</button><button id="wm">−1時間</button><input type="range" id="wsl" min="0" max="${N-1}" value="${K}" style="flex:1;min-width:120px"><button id="wp">+1時間</button></div>
   <div><b id="wlab">${wxLab(K)}</b></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button id="wwv" class="${wxOn?"pri":""}" style="flex:1;min-width:0;padding:8px 1px;font-size:13px;white-space:nowrap">荒れ目安</button><button id="wwp" class="${wpOn?"pri":""}" style="flex:1;min-width:0;padding:8px 1px;font-size:13px;white-space:nowrap">天気記号</button><button id="wrn" class="${rnOn?"pri":""}" style="flex:1;min-width:0;padding:8px 1px;font-size:13px;white-space:nowrap">雨雲</button><button id="wth" class="${thOn?"pri":""}" style="flex:1;min-width:0;padding:8px 1px;font-size:13px;white-space:nowrap">雷</button><button id="wwf" class="${wfOn?"pri":""}" style="flex:1;min-width:0;padding:8px 1px;font-size:13px;white-space:nowrap">風マップ</button></div>
+  <div style="display:flex;gap:6px;margin-top:6px"><button id="ccbw" style="flex:1;font-size:13px">風の注意カード</button><button id="ccbr" style="flex:1;font-size:13px">雨の注意カード</button></div>
   <p class="note"><span style="color:#f2d04b">━</span>〜0.2m <span style="color:#f2994a">━</span>0.3m <span style="color:#e5533d">━</span>0.6m <span style="color:#a4161a">━</span>1m以上(風の吹き寄せる岸の波高の目安)。風がやんでも、約4時間かけて薄くなります。風の予報から計算した推定で、実測ではありません。安全の判断には使わないでください。</p>
   <div class="row"><button id="wmv" class="${wxNew?"pri":""}">新マップ ${wxNew?"オン":"オフ"}</button></div>
   <p class="note">天気: Open-Meteo(予報モデルの値)。雨雲: 気象庁の高解像度降水ナウキャスト(水色=弱い、青=やや強い、黄・橙・赤=強い)。${wxAt?"取得 "+new Date(wxAt).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}):""} <button id="wxu">更新</button> ${wxBusy?"読み込み中…":""} ${esc(wxErr)}</p></div>${sh}`;
  {const sv=$("#v-wx").querySelector("svg");if(sv)sv.onclick=e=>{const p=e.target.closest&&e.target.closest("g.pin");if(p){wxSel=+p.dataset.i;wx()}else if(wfOn&&wfF)wfTip(e,sv);else if(rnOn)rnTip(e,sv)}}
  {const sl=$("#wsl");if(sl){sl.oninput=e=>{wxK=+e.target.value;wxPaint()};
   $("#wnow").onclick=()=>{wxK=nowIdx();wxPaint()};$("#wm").onclick=()=>{wxK=Math.max(0,wxK-1);wxPaint()};$("#wp").onclick=()=>{wxK=Math.min(N-1,wxK+1);wxPaint()};
-  $("#wwv").onclick=()=>{wxOn=!wxOn;wx()};if($("#wsb"))$("#wsb").onclick=()=>{wxSouth=!wxSouth;try{localStorage.setItem("biwa_ws",wxSouth?"1":"0")}catch(e){}wx()};$("#wmv").onclick=()=>{wxNew=!wxNew;try{localStorage.setItem("biwa_mv",wxNew?"new":"old")}catch(e){}wx()};{wfStart();wfPanel();geoPanel();{const b=$("#wgeo");if(b)b.onclick=geoGo}{const b=$("#wwp");if(b)b.onclick=()=>{wpOn=!wpOn;if(!wpOn)wxSel=-1;try{localStorage.setItem("biwa_wp",wpOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wwf");if(b)b.onclick=()=>{wfOn=!wfOn;if(wfOn){rnStop();rnOn=false;thOn=false}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0");localStorage.setItem("biwa_rn",rnOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wth");if(b)b.onclick=()=>{rnStop();thOn=!thOn;if(thOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(thOn){rnAt=0;loadRn()}wx()}}rnBind();rnPt();const b=$("#wrn");if(b)b.onclick=()=>{rnStop();rnOn=!rnOn;if(rnOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_rn",rnOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(rnOn){rnAt=0;loadRn()}wx()}}}}
+  $("#wwv").onclick=()=>{wxOn=!wxOn;wx()};$("#ccbw").onclick=()=>ccOpen("wind");$("#ccbr").onclick=()=>ccOpen("rain");if($("#wsb"))$("#wsb").onclick=()=>{wxSouth=!wxSouth;try{localStorage.setItem("biwa_ws",wxSouth?"1":"0")}catch(e){}wx()};$("#wmv").onclick=()=>{wxNew=!wxNew;try{localStorage.setItem("biwa_mv",wxNew?"new":"old")}catch(e){}wx()};{wfStart();wfPanel();geoPanel();{const b=$("#wgeo");if(b)b.onclick=geoGo}{const b=$("#wwp");if(b)b.onclick=()=>{wpOn=!wpOn;if(!wpOn)wxSel=-1;try{localStorage.setItem("biwa_wp",wpOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wwf");if(b)b.onclick=()=>{wfOn=!wfOn;if(wfOn){rnStop();rnOn=false;thOn=false}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0");localStorage.setItem("biwa_rn",rnOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wth");if(b)b.onclick=()=>{rnStop();thOn=!thOn;if(thOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(thOn){rnAt=0;loadRn()}wx()}}rnBind();rnPt();const b=$("#wrn");if(b)b.onclick=()=>{rnStop();rnOn=!rnOn;if(rnOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_rn",rnOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(rnOn){rnAt=0;loadRn()}wx()}}}}
  {const c=$("#wxc");if(c)c.onclick=()=>{wxSel=-1;wx()}}
  {const h=$("#wmh"),d=$("#wmd");if(h){h.onclick=()=>{wxMode="h";wx()};d.onclick=()=>{wxMode="d";wx()}}}
  {const r=$("#wxu");if(r)r.onclick=()=>{wxAt=0;loadWx()}}
