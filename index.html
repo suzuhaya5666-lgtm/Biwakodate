@@ -641,7 +641,7 @@ function calDetail(d){
  <div>${g.code==null?'<span class="note">この日の天気データはありません</span>':`${WXE(g.code)} <b>${WXN(g.code)}</b>　雨 ${f1(g.precip)}mm　${g.dir==null?"":arrow(g.dir)+" "+dirN(g.dir)+" "}最大 ${f1(g.wmax)}m/s　気温 ${g.tmin==null?"–":Math.round(g.tmin)+"〜"+Math.round(g.tmax)+"℃"}`}</div>
  <div class="lbl" style="margin-top:10px">水温(日平均)</div><div>${tmp.length?tmp.map(x=>`<span class="chip">${x}</span>`).join(""):'<span class="note">データなし</span>'}</div>
  <div class="lbl" style="margin-top:6px">水位・放流量</div><div>水位 <b>${lv==null?"–":lv.toFixed(2)}</b> m　放流量 <b>${fl==null?"–":fl.toFixed(0)}</b> m³/s</div>
- ${tl.length?`<div class="lbl" style="margin-top:10px">この日の釣行</div>`+tl.map(x=>`<div class="trow" data-id="${x.id}">📍 ${spotLabel(x)}${fishSum(x)?"　🐟 "+fishSum(x):""}${x.catch?"　🎣 "+esc(x.catch):""} ›</div>`).join(""):""}
+ ${tl.length?`<div class="lbl" style="margin-top:10px">この日の釣行</div>`+tl.map(x=>`<div class="trow" data-id="${x.id}">📍 ${spotLabel(x)}${fishSum(x)?"　🐟 "+fishSum(x):isBoz(x)?"　"+BOZ:""}${x.catch?"　🎣 "+esc(x.catch):""} ›</div>`).join(""):""}
  <div class="row" style="margin-top:10px"><button class="pri" id="cadd">この日の釣行を記録する</button></div></div>`;
  $("#cx").onclick=()=>{calSel=null;cal()};
  el.querySelectorAll("button[data-p]").forEach(b=>b.onclick=()=>{calPl=b.dataset.p;calDetail(d)});
@@ -846,6 +846,8 @@ const cleanFish=a=>(Array.isArray(a)?a:[]).filter(f=>f&&String(f.sp||"").trim())
 const cleanTk=k=>{k=k||{};const o={};["reel","rod","lt","ls","ld","lds","lure"].forEach(x=>o[x]=String(k[x]||"").trim());return o};
 const szTxt=z=>[z.len?z.len+"cm":"",z.w?z.w+z.wu:""].filter(Boolean).join(" ");
 const maxLen=f=>{const m=(f.sz||[]).map(z=>parseFloat(z.len)).filter(x=>x>0);return m.length?Math.max(...m):0};
+/* ボウズ: 魚種を1つも登録していない釣行(今日より先の予定は除く) */
+const isBoz=t=>!(t.fish||[]).some(f=>f.sp&&f.n>0)&&t.date<=nowStr().slice(0,10),BOZ='<span style="display:inline-block;padding:0 6px;border-radius:6px;background:var(--sml);color:var(--sub);font-size:12px;font-weight:700">ボウズ</span>';
 const fishSum=t=>(t.fish||[]).map(f=>esc(f.sp)+" "+f.n+"本"+(maxLen(f)?"(最大"+maxLen(f)+"cm)":"")).join("、");
 const trSorted=()=>trips.slice().sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id));
 const recent5=f=>{const o=[];for(const t of trSorted()){for(const v of f(t)){if(v&&!o.includes(v))o.push(v);if(o.length>=5)return o}}return o};
@@ -902,10 +904,12 @@ function catchCard(){
   if(isBw(t)){const tp=dayAvg(rs,"temp",t.date),lv=dayAvg(rs,"level",t.date,"琵琶湖(平均)")??dayAvg(rs,"level",t.date,"雄琴沖"),cl=lclimAt(new Date(t.date+"T12:00").getTime(),"r10");
    o.c.push({n:f.n,tp,dl:lv!=null&&cl?(lv-cl.m)*100:null})}}));
  const sp=Object.keys(S).sort((a,b)=>S[b].n-S[a].n);
- if(!sp.length){const any=trips.some(t=>(t.fish||[]).length);return`<div class="card"><b>釣果の集計</b>${any?crCtl()+'<p class="note">この期間の釣果はありません。</p>':'<p class="note">釣果(魚種と本数)を記録すると、ここに集計が出ます。</p>'}</div>`}
+ const ds=new Set(crList().filter(t=>t.date<=nowStr().slice(0,10)).map(t=>t.date)),bz=new Set(crList().filter(isBoz).map(t=>t.date));crList().filter(t=>!isBoz(t)).forEach(t=>bz.delete(t.date));
+ const bozL=cr.sp||!ds.size?"":`<p class="note">釣行${ds.size}日・ボウズ${bz.size}日(ボウズ率${Math.round(bz.size/ds.size*100)}%)。魚種を登録しなかった日をボウズとして数えています。</p>`;
+ if(!sp.length){const any=trips.some(t=>(t.fish||[]).length);return`<div class="card"><b>釣果の集計</b>${any||ds.size?crCtl()+bozL+'<p class="note">この期間の釣果はありません。</p>':'<p class="note">釣果(魚種と本数)を記録すると、ここに集計が出ます。</p>'}</div>`}
  const mx=Math.max(...M,1),wt=g=>g>=1000?(g/1000).toFixed(2).replace(/\.?0+$/,"")+"kg":Math.round(g)+"g";
  const avg=(c,k)=>{const q=c.filter(x=>x[k]!=null);const n=q.reduce((a,x)=>a+x.n,0);return q.length>=3&&n?{v:q.reduce((a,x)=>a+x[k]*x.n,0)/n,d:q.length}:null};
- let h=`<div class="card"><b>釣果の集計</b>${crCtl()}<p class="note">${td.size}日・合計${tot}本(釣果を記録した釣行のみ)</p>
+ let h=`<div class="card"><b>釣果の集計</b>${crCtl()}<p class="note">${td.size}日・合計${tot}本(釣果を記録した釣行のみ)</p>${bozL}
  <div class="lbl">魚種別</div><table><tr><th>魚種</th><th class="n">本数</th><th class="n">日数</th><th>最大</th></tr>`
  +sp.map(k=>{const o=S[k];return`<tr><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${o.d.size}</td><td>${o.ml?o.ml+"cm":""}${o.ml&&o.mw?" / ":""}${o.mw?wt(o.mw):""}${!o.ml&&!o.mw?"–":""}</td></tr>`}).join("")+`</table>
  <div class="lbl" style="margin-top:8px">月別の本数</div>`
@@ -915,7 +919,7 @@ function catchCard(){
 const tgO={y:new Set(),m:new Set(),init:false};
 function tripRow(t){const bw=isBw(t),g=bw?dayAgg(tripPlaces(t)[0],t.date):null;
    return`<div class="trow" data-id="${t.id}">${t.photos&&t.photos[0]&&thumbs[t.photos[0]]?`<img src="${thumbs[t.photos[0]]}" style="float:right;width:56px;height:56px;object-fit:cover;border-radius:8px;margin-left:8px">`:""}<b>${rangeLabel(t)}</b> ${t.date.slice(0,4)}　${tideOf(t.date)}<br>📍 ${spotLabel(t)}
-   <div class="note">${bw?(g.code==null?"天気データなし":`${WXE(g.code)} ${WXN(g.code)}・雨${f1(g.precip)}mm・${g.dir==null?"":dirN(g.dir)+" "}最大${f1(g.wmax)}m/s`):""}${fishSum(t)?"　🐟 "+fishSum(t):""}${t.catch?"　🎣 "+esc(t.catch):""}</div></div>`}
+   <div class="note">${bw?(g.code==null?"天気データなし":`${WXE(g.code)} ${WXN(g.code)}・雨${f1(g.precip)}mm・${g.dir==null?"":dirN(g.dir)+" "}最大${f1(g.wmax)}m/s`):""}${fishSum(t)?"　🐟 "+fishSum(t):isBoz(t)?"　"+BOZ:""}${t.catch?"　🎣 "+esc(t.catch):""}</div></div>`}
 function tripGroups(L){
  if(!tgO.init){tgO.init=true;if(L[0]){tgO.y.add(L[0].date.slice(0,4));tgO.m.add(L[0].date.slice(0,7))}}
  const Y={};L.forEach(t=>{const y=t.date.slice(0,4),m=t.date.slice(0,7);((Y[y]=Y[y]||{})[m]=Y[y][m]||[]).push(t)});
@@ -959,7 +963,7 @@ function trip(){
   <div style="font-size:18px"><b>${rangeLabel(t)}</b> ${t.date.slice(0,4)}年</div>
   <div style="margin-top:4px">📍 ${spotLabel(t)}</div>
   ${t.tm&&(t.tm.a||t.tm.b)?`<div style="margin-top:4px">⏰ ${esc(t.tm.a||"?")}〜${esc(t.tm.b||"?")}</div>`:""}
-  ${(t.fish||[]).map(f=>`<div style="margin-top:6px">🐟 <b>${esc(f.sp)}</b> ${f.n}本${(f.sz||[]).some(z=>szTxt(z))?`<div class="note">${f.sz.map((z,j)=>szTxt(z)?(f.n<=1?"":(f.mode==="max"?"最大 ":"#"+(j+1)+" "))+szTxt(z):"").filter(Boolean).join(" ／ ")}</div>`:""}</div>`).join("")}
+  ${(t.fish||[]).map(f=>`<div style="margin-top:6px">🐟 <b>${esc(f.sp)}</b> ${f.n}本${(f.sz||[]).some(z=>szTxt(z))?`<div class="note">${f.sz.map((z,j)=>szTxt(z)?(f.n<=1?"":(f.mode==="max"?"最大 ":"#"+(j+1)+" "))+szTxt(z):"").filter(Boolean).join(" ／ ")}</div>`:""}</div>`).join("")}${isBoz(t)?`<div style="margin-top:6px">${BOZ}</div>`:""}
   ${t.catch?`<div style="margin-top:4px">🎣 ${esc(t.catch)}</div>`:""}
   ${tkHtml(t)}${t.memo?`<div class="note" style="margin-top:4px;white-space:pre-wrap">${esc(t.memo)}</div>`:""}</div>`;
   const head=head0;
