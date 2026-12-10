@@ -688,7 +688,7 @@ let calSel=null,calPl="彦根",calPick=false,calV=(()=>{try{return localStorage.
 function dayFc(p,d){const f=wxF&&wxF[p]&&wxF[p][d];if(f&&d>=nowStr().slice(0,10))return f;const h=wxHist&&wxHist[p]&&wxHist[p][d];return h?{c:h.code,mx:h.tmax,mn:h.tmin,pp:null,ps:h.precip,wm:h.wmax,past:true}:null}
 function cal(){
  const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate(),f=new Date(y,m,1).getDay(),t=new Date();
- let h=`<div class="card"><div class="row" style="margin-bottom:6px"><button id="cvm" class="${calV==="m"?"pri":""}" style="flex:1">月</button><button id="cvl" class="${calV==="l"?"pri":""}" style="flex:1">2週間予報</button></div>`;
+ let h=`<div class="card"><div class="row" style="margin-bottom:6px"><button id="cvm" class="${calV==="m"?"pri":""}" style="flex:1">カレンダー</button><button id="cvl" class="${calV==="l"?"pri":""}" style="flex:1">2週間予報</button></div>`;
  if(calV==="l"){h+=calList();$("#v-cal").innerHTML=h+(calSel?'<div id="cdet"></div>':"");calBindV();
   $("#cpl").onchange=e=>{calPl=e.target.value;cal()};if(wxNeed())loadWx();if(!wxF&&Date.now()-wxFTry>60e3)loadWxF();
   $("#v-cal").querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>{calSel=calSel===e.dataset.d?null:e.dataset.d;cal();showCard("cdet")});if(calSel)calFcDetail(calSel);return}
