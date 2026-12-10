@@ -317,7 +317,7 @@ function ccWind(day){const W_=ccWWin(day);if(!wxD)return null;const pts=[];
 const ccWCol=v=>v>=8?"#a4161a":v>=6?"#e5533d":v>=4?"#f2994a":v>=2?"#2ea054":"#6070a8";
 const ccRCol=v=>v>=50?"#7c1d6f":v>=20?"#d1242f":v>=5?"#1f6feb":v>=1?"#3b82c4":"#8a94a6";
 function ccHead(kind,v){return kind==="wind"?(v>=10?"強風に注意":v>=7?"風が強まります":v>=4?"やや風があります":"風は穏やか"):(v>=50?"大雨に注意":v>=20?"雨が強まります":v>=5?"雨の予報":v>=1?"小雨の予報":"雨の心配なし")}
-function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(ccRp);if(!R)return null;const dt=ccDate(day),h0=ccHours(day).h0;
+function ccDraw(kind,day){if(kind==="alert")return alDraw();if(kind==="river")return rvDraw();const R=kind==="wind"?ccWind(day):ccRain(ccRp);if(!R)return null;const dt=ccDate(day),h0=ccHours(day).h0;
  const W=1200,H=630,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d"),F=(s,b)=>`${b?"700 ":""}${s}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`;
  const gr=g.createLinearGradient(0,0,0,H);if(kind==="wind"){gr.addColorStop(0,"#5aa9e6");gr.addColorStop(1,"#2f6fb0")}else{gr.addColorStop(0,"#6b7fa8");gr.addColorStop(1,"#3c4a6b")}g.fillStyle=gr;g.fillRect(0,0,W,H);
  g.fillStyle="#fff";g.beginPath();g.roundRect(30,30,W-60,H-60,28);g.fill();
@@ -344,19 +344,55 @@ function ccDraw(kind,day){const R=kind==="wind"?ccWind(day):ccRain(ccRp);if(!R)r
  txt("○ は一番"+(kind==="wind"?"強い":"多い")+"ところ。予報からの推定です",x0,566,F(17),"#5a6472");
  txt("琵琶湖観測データ / 予報: Open-Meteo",x0,588,F(17),"#8a94a6");
  return{c,R,dt,h0}}
-function ccText(o,kind){const {R,dt,h0}=o,m=R.max,hr=h0?`${h0}時以降`:"";
+function ccText(o,kind){if(kind==="alert"||kind==="river")return arText(o,kind);const {R,dt,h0}=o,m=R.max,hr=h0?`${h0}時以降`:"";
  if(kind==="wind")return`【琵琶湖の風 ${R.win.lab}】\n${ccHead("wind",m.v)}\n最大風速${m.v.toFixed(1)}m/s(${m.name} ${m.h}時ごろ)\n各地の最大風速(m/s): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${p.v.toFixed(1)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/share.html";
  return`【琵琶湖の雨 ${R.win.lab}】\n${ccHead("rain",m.sum)}\n最大${Math.round(m.sum)}mm(${m.name})\n各地の雨量(mm): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.sum)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/share.html"}
 async function ccOpen(kind){ccKind=kind;if(!wgD){wgAt=0;await wgLoad()}if(!wxD)await loadWx();if(kind==="rain")await ccLoadPx();ccShow()}
+/* お知らせ用のポストカード(警報・注意報、川の増水) */
+const MUNI_LL={"大津市南部":[34.98,135.90],"大津市北部":[35.16,135.92],"草津市":[35.02,135.96],"守山市":[35.06,135.99],"野洲市":[35.07,136.03],"近江八幡市":[35.13,136.10],"東近江市":[35.11,136.21],"彦根市":[35.27,136.26],"米原市":[35.32,136.29],"長浜市":[35.40,136.25],"高島市":[35.36,136.04],"栗東市":[35.02,136.00],"湖南市":[35.00,136.08],"甲賀市":[34.97,136.17],"日野町":[35.01,136.25],"竜王町":[35.06,136.12],"愛荘町":[35.17,136.25],"豊郷町":[35.20,136.23],"甲良町":[35.20,136.26],"多賀町":[35.22,136.29]};
+const RIV_LL={"野洲川":[35.093,136.02],"姉川":[35.383,136.23],"安曇川":[35.336,136.075],"愛知川":[35.17,136.155],"日野川":[35.123,136.055],"犬上川":[35.236,136.22],"芹川":[35.258,136.24],"宇曽川":[35.21,136.185],"天野川":[35.326,136.268],"石田川":[35.403,136.03],"知内川":[35.42,136.06],"百瀬川":[35.389,136.034],"和邇川":[35.135,135.935],"真野川":[35.106,135.926],"白鳥川":[35.148,136.084],"矢倉川":[35.27,136.245],"大川":[35.233,136.2],"大浦川":[35.495,136.12],"滝川":[35.215,135.99],"葉山川":[35.05,135.955],"草津川":[35.042,135.945],"十禅寺川":[35.03,135.95],"雄琴川":[35.083,135.91],"吾妻川":[35.01,135.87],"狼川":[35.02,135.94],"蛇砂川":[35.15,136.12],"余呉川":[35.46,136.2],"田川":[35.42,136.23],"鴨川":[35.3,136.03],"天川":[35.355,136.045]};
+const arShort=n=>n.replace(/(市|町)(南部|北部)?$/,"$2").replace(/^滋賀県/,"");
+function arBase(theme){const W=1200,H=630,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d"),F=(s,b)=>`${b?"700 ":""}${s}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`;
+ const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,theme[0]);gr.addColorStop(1,theme[1]);g.fillStyle=gr;g.fillRect(0,0,W,H);g.fillStyle="#fff";g.beginPath();g.roundRect(30,30,W-60,H-60,28);g.fill();
+ const sc=0.76,ox=175,oy=50,P=(x,y)=>[ox+x*sc,oy+y*sc];g.beginPath();LAKE.forEach((p,i)=>{const q=P(p[0],p[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath();g.fillStyle="#d6e8f8";g.fill();g.strokeStyle="#78a0c8";g.lineWidth=2;g.stroke();
+ const txt=(s,x,y,f,col,al)=>{g.font=f;g.fillStyle=col;g.textAlign=al||"left";g.textBaseline="alphabetic";g.fillText(s,x,y);return g.measureText(s).width};
+ const LL=(la,lo)=>{const q=geoXY(la,lo);return P(q[0],q[1])},used=[];
+ const lab=(s,x,y,f,col,al)=>{g.font=f;const w=g.measureText(s).width,x1=al==="right"?x-w:x,bx=[x1-2,y-20,x1+w+2,y+4];if(used.some(u=>bx[0]<u[2]&&bx[2]>u[0]&&bx[1]<u[3]&&bx[3]>u[1]))return false;used.push(bx);txt(s,x,y,f,col,al);return true};return{W,H,c,g,F,txt,LL,lab}}
+function arNow(){const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getMonth()+1}/${d.getDate()}(${CC_WD[d.getDay()]}) ${d.getHours()}:${p(d.getMinutes())}`}
+function alData(){if(!ntA)return null;const info=ntAreas(),G={};info.forEach(a=>a.w.forEach(w=>{const k=w.name;(G[k]=G[k]||{n:k,lv:ntW(w),a:[]}).a.push(a.n)}));const gs=Object.values(G).sort((x,y)=>y.lv-x.lv||y.a.length-x.a.length);const lv={};info.forEach(a=>{lv[a.n]=Math.max(lv[a.n]||0,...a.w.map(ntW))});return{gs,lv,rt:ntA.reportTime}}
+function alDraw(){const D=alData();if(!D)return null;const top=D.gs.length?Math.max(...D.gs.map(g=>g.lv)):0,th=top>1?["#e5533d","#a4161a"]:top?["#f2b14a","#c97a10"]:["#7cc6a0","#2e8b5f"],B=arBase(th),{g,txt,F,LL,W,lab}=B;const lbs=[];
+ Object.keys(MUNI_LL).forEach(n=>{const v=D.lv[n]||0;const [x,y]=LL(...MUNI_LL[n]);if(x<40||x>660)return;g.fillStyle=v>1?"#d1242f":v?"#f2994a":"#c9d3de";g.beginPath();g.arc(x,y,v?13:8,0,7);g.fill();if(v){g.strokeStyle="#fff";g.lineWidth=3;g.stroke();lbs.push([v,n,x,y])}});lbs.sort((a,b)=>b[0]-a[0]).forEach(([v,n,x,y])=>{if(!lab(arShort(n),x+17,y+7,F(20,1),v>1?"#a4161a":"#b45309"))lab(arShort(n),x-17,y+7,F(20,1),v>1?"#a4161a":"#b45309","right")});
+ const x0=690;txt("琵琶湖周辺の警報・注意報",x0,100,F(36,1),"#333");txt(arNow()+" 時点",x0,142,F(24),"#5a6472");
+ const hd=top>1?"警報が出ています":top?"注意報が出ています":"警報・注意報はありません";txt(hd,x0,210,F(46,1),top>1?"#d1242f":top?"#c2410c":"#1a7f37");
+ let y=262;const nG=D.gs.length>4?3:4;D.gs.slice(0,nG).forEach(G_=>{const col=G_.lv>1?"#d1242f":"#c2410c";txt(G_.n,x0,y,F(28,1),col);const all=G_.a.length>=18,list=all?"ほぼ全域":G_.a.map(arShort).join("・");g.font=F(20);let t=list;while(g.measureText(t).width>W-60-x0&&t.length>4)t=t.slice(0,-2);if(t!==list)t=t.replace(/・?$/,"")+"…";txt(t,x0,y+30,F(20),"#444");y+=70});
+ if(D.gs.length>nG)txt(`ほか${D.gs.length-nG}種類(${D.gs.slice(nG).map(x=>x.n).join("・")})`.slice(0,40),x0,y-8,F(20),"#5a6472");
+ txt("気象庁の発表をもとに作成。最新の情報は気象庁で確認を",x0,566,F(16),"#5a6472");txt("琵琶湖観測データ",x0,590,F(17),"#8a94a6");
+ return{c:B.c,D}}
+function rvList(){if(rvD===null||!rvD)return null;const I=rvInfo().filter(r=>!r.none),hot=I.filter(rvRising).map(r=>({...r,s:rvState(r)}));hot.sort((a,b)=>b.st-a.st||(b.d3||0)-(a.d3||0));return{all:I,hot}}
+function rvDraw(){const D=rvList();if(!D)return null;const top=D.hot.length?Math.max(...D.hot.map(r=>r.st)):0,ris=D.hot.some(r=>r.s==="上昇中"),th=top>=2?["#e5533d","#a4161a"]:D.hot.length?["#5aa9e6","#2f6fb0"]:["#7cc6a0","#2e8b5f"],B=arBase(th),{g,txt,F,LL,W,lab}=B;
+ const nm=r=>r.d.replace(/\(.*\)$/,"");const hn=new Set(D.hot.map(r=>r.n));
+ D.all.forEach(r=>{const ll=RIV_LL[nm(r)];if(!ll)return;const [x,y]=LL(...ll),h=hn.has(r.n),s=h?rvState(r):"";g.fillStyle=!h?"#c9d3de":r.st>=2?"#d1242f":s==="上昇中"?"#1f6feb":s==="減水中"?"#6b8fb5":"#c2410c";g.beginPath();g.arc(x,y,h?12:7,0,7);g.fill();if(h){g.strokeStyle="#fff";g.lineWidth=3;g.stroke()}});
+ D.hot.forEach(r=>{const ll=RIV_LL[nm(r)];if(!ll)return;const [x,y]=LL(...ll),L=x>420,c_=r.st>=2?"#a4161a":"#1d4f8a";if(!lab(nm(r),L?x-18:x+18,y+7,F(20,1),c_,L?"right":"left"))lab(nm(r),L?x+18:x-18,y+7,F(20,1),c_,L?"left":"right")});
+ const x0=690;txt("琵琶湖に流れ込む川の水位",x0,100,F(36,1),"#333");txt(arNow()+" 時点",x0,142,F(24),"#5a6472");
+ const hd=top>=2?"氾濫注意水位を超えた川があります":ris?`増水している川: ${D.hot.length}本`:D.hot.length?`水位が高い川: ${D.hot.length}本`:"増水している川はありません";g.font=F(40,1);txt(hd,x0,205,F(g.measureText(hd).width>W-60-x0?32:40,1),top>=2?"#d1242f":D.hot.length?"#1d4f8a":"#1a7f37");
+ let y=262;const nR=D.hot.length>4?3:4;D.hot.slice(0,nR).forEach(r=>{const col=r.st>=2?"#d1242f":"#1d4f8a";const w=txt(nm(r),x0,y,F(28,1),col);txt(`${r.s}${r.st>=1?"・"+RLV[r.st-1]+"超え":""}`,x0+w+12,y,F(22,1),r.s==="上昇中"?"#1f6feb":"#c2410c");
+  txt(`${r.L.v.toFixed(2)}m(3時間で${r.d3==null?"–":(r.d3>=0?"+":"")+r.d3.toFixed(2)+"m"})`,x0,y+30,F(20),"#444");y+=70});
+ if(D.hot.length>nR){let t=`ほか${D.hot.length-nR}本(${D.hot.slice(nR).map(nm).join("・")})`;g.font=F(20);while(g.measureText(t).width>W-60-x0&&t.length>6)t=t.slice(0,-2);if(!t.endsWith(")"))t=t.replace(/・?$/,"")+"…)";txt(t,x0,y-8,F(20),"#5a6472")}
+ txt(`${D.all.length}河川の河口近くの観測所(国土交通省・滋賀県)`,x0,566,F(16),"#5a6472");txt("琵琶湖観測データ",x0,590,F(17),"#8a94a6");
+ return{c:B.c,D}}
+function arText(o,kind){const L="\nhttps://biwafishing.github.io/biwako-opendata/share.html";
+ if(kind==="alert"){const gs=o.D.gs;if(!gs.length)return`【琵琶湖周辺の警報・注意報 ${arNow()}】\n現在、警報・注意報は出ていません`+L;let t=`【琵琶湖周辺の警報・注意報 ${arNow()}】\n`;for(const G_ of gs){const line=`${G_.n}: ${G_.a.length>=18?"ほぼ全域":G_.a.map(arShort).join("・")}\n`;if((t+line).length>115){t+="ほか…\n";break}t+=line}return t.trim()+L}
+ const h=o.D.hot;if(!h.length)return`【琵琶湖に流れ込む川 ${arNow()}】\n増水している川はありません`+L;let t=`【琵琶湖に流れ込む川の増水 ${arNow()}】\n`;for(const r of h){const line=`${r.d.replace(/\(.*\)$/,"")}: ${r.s}(3時間で${r.d3==null?"–":(r.d3>=0?"+":"")+Math.round(r.d3*100)+"cm"})${r.st>=1?" "+RLV[r.st-1]+"超え":""}\n`;if((t+line).length>115){t+="ほか…\n";break}t+=line}return t.trim()+L}
+async function arOpen(kind){ccKind=kind;if(kind==="alert"&&!ntA)await loadAlerts();if(kind==="river"&&!rvD)await loadRivers();ccShow()}
 function ccShow(){let m=document.getElementById("ccm");if(!m){m=document.createElement("div");m.id="ccm";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;overflow:auto;padding:16px";document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()}}
  const o=ccDraw(ccKind,ccDay),B=(id,l,on)=>`<button id="${id}" class="${on?"pri":""}" style="flex:1">${l}</button>`;
- m.innerHTML=`<div style="background:#fff;border-radius:12px;padding:12px;max-width:640px;margin:0 auto"><div style="display:flex;gap:6px">${B("ccw","風",ccKind==="wind")}${B("ccr","雨",ccKind==="rain")}<span style="width:8px"></span>${ccKind==="rain"?"":B("cc0","今日",ccDay===0)+B("cc1","明日",ccDay===1)+B("cc2","夜間",ccDay===2)}</div>${ccKind==="rain"?`<div style="display:flex;gap:6px;margin-top:6px">${[["today","今日"],["tomorrow","明日"],["24h","24時間"],["night","夜間"]].map(([k,l])=>`<button data-rp="${k}" class="${ccRp===k?"pri":""}" style="flex:1">${l}</button>`).join("")}</div>`:""}
+ m.innerHTML=`<div style="background:#fff;border-radius:12px;padding:12px;max-width:640px;margin:0 auto">${ccKind==="alert"||ccKind==="river"?`<div style="display:flex;gap:6px">${B("cca","警報・注意報",ccKind==="alert")}${B("ccv","川の増水",ccKind==="river")}</div>`:`<div style="display:flex;gap:6px">${B("ccw","風",ccKind==="wind")}${B("ccr","雨",ccKind==="rain")}<span style="width:8px"></span>${ccKind==="rain"?"":B("cc0","今日",ccDay===0)+B("cc1","明日",ccDay===1)+B("cc2","夜間",ccDay===2)}</div>`}${ccKind==="rain"?`<div style="display:flex;gap:6px;margin-top:6px">${[["today","今日"],["tomorrow","明日"],["24h","24時間"],["night","夜間"]].map(([k,l])=>`<button data-rp="${k}" class="${ccRp===k?"pri":""}" style="flex:1">${l}</button>`).join("")}</div>`:""}
   ${o?`<img id="cci" src="${o.c.toDataURL("image/png")}" style="width:100%;margin-top:8px;border-radius:8px;border:1px solid #ddd"><p class="note">画像を長押しで保存もできます。</p>
   <div style="display:flex;gap:6px"><button id="ccs" class="pri" style="flex:1">画像を保存・共有</button><button id="cct" style="flex:1">ポスト文をコピー</button></div>
-  <textarea id="ccx" style="width:100%;height:120px;margin-top:8px;font-size:13px">${esc(ccText(o,ccKind))}</textarea>`:`<p class="note">予報を読み込めませんでした。少し待ってからもう一度開いてください。</p>`}
+  <textarea id="ccx" style="width:100%;height:120px;margin-top:8px;font-size:13px">${esc(ccText(o,ccKind))}</textarea>`:`<p class="note">データを読み込めませんでした。少し待ってからもう一度開いてください。</p>`}
   <div style="display:flex;margin-top:6px"><button id="ccc" style="flex:1">閉じる</button></div></div>`;
- $("#ccw").onclick=()=>{ccKind="wind";ccShow()};$("#ccr").onclick=async()=>{ccKind="rain";await ccLoadPx();ccShow()};if($("#cc0")){$("#cc0").onclick=()=>{ccDay=0;ccShow()};$("#cc1").onclick=()=>{ccDay=1;ccShow()};$("#cc2").onclick=()=>{ccDay=2;ccShow()}}m.querySelectorAll("[data-rp]").forEach(b=>b.onclick=()=>{ccRp=b.dataset.rp;ccShow()});$("#ccc").onclick=()=>m.remove();
- if(!o)return;const name=ccKind==="rain"?`biwako_rain_${ccRp}_${ccDate(0).key}.png`:`biwako_wind_${["today","tomorrow","night"][ccDay]}_${ccDate(0).key}.png`;
+ if($("#ccw")){$("#ccw").onclick=()=>{ccKind="wind";ccShow()};$("#ccr").onclick=async()=>{ccKind="rain";await ccLoadPx();ccShow()}}if($("#cca")){$("#cca").onclick=()=>arOpen("alert");$("#ccv").onclick=()=>arOpen("river")}if($("#cc0")){$("#cc0").onclick=()=>{ccDay=0;ccShow()};$("#cc1").onclick=()=>{ccDay=1;ccShow()};$("#cc2").onclick=()=>{ccDay=2;ccShow()}}m.querySelectorAll("[data-rp]").forEach(b=>b.onclick=()=>{ccRp=b.dataset.rp;ccShow()});$("#ccc").onclick=()=>m.remove();
+ if(!o)return;const name=ccKind==="alert"||ccKind==="river"?`biwako_${ccKind}_${ccDate(0).key}_${new Date().getHours()}.png`:ccKind==="rain"?`biwako_rain_${ccRp}_${ccDate(0).key}.png`:`biwako_wind_${["today","tomorrow","night"][ccDay]}_${ccDate(0).key}.png`;
  $("#ccs").onclick=()=>o.c.toBlob(async b=>{const f=new File([b],name,{type:"image/png"});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==="AbortError")return}const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click()},"image/png");
  $("#cct").onclick=async()=>{const t=$("#ccx").value;try{await navigator.clipboard.writeText(t);$("#cct").textContent="コピーしました"}catch(e){$("#ccx").select()}}}
 function wfTip(e,sv){const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());["wftip","wfdot"].forEach(id=>{const x=document.getElementById(id);if(x)x.remove()});
@@ -1191,7 +1227,7 @@ function notice(){const el=$("#v-nt");
  if((!ntA&&Date.now()-ntTry>6e4)||Date.now()-ntTry>10*60e3)loadAlerts();if(wxNeed())loadWx();
  if((rvD===null&&Date.now()-rvTry>6e4)||Date.now()-rvTry>10*60e3)loadRivers();
  const S=ntSeen(),NEW=k=>S.has(k)?"":' <span style="font-size:11px;color:#fff;background:#d33;border-radius:6px;padding:1px 5px;vertical-align:middle">NEW</span>';
- let h="";
+ let h=`<div class="card" style="padding:10px 12px"><div class="row" style="align-items:center"><b style="flex:1">ポスト用カード</b><button id="arba">警報・注意報</button><button id="arbr">川の増水</button></div></div>`;
  if(ntA){const info=ntAreas();
   const G={};info.forEach(a=>a.w.forEach(w=>{const g=G[w.name]=G[w.name]||{n:w.name,lv:ntW(w),a:[],nw:false};g.a.push(a.n);if(!S.has("a:"+a.n+":"+w.name))g.nw=true}));
   const gs=Object.values(G).sort((x,y)=>y.lv-x.lv||y.a.length-x.a.length),col=g=>g.lv>1?"#d33":"#b87a00";
@@ -1202,6 +1238,7 @@ function notice(){const el=$("#v-nt");
  const items=ntForecast();
  h+=`<div class="card"><b>天気予報から見た注意</b><div class="note">今後24時間の予報と直近24時間の雨から判定(琵琶湖周辺11地点)</div>`+(wxD?(items.length?items.map(x=>`<div style="margin:8px 0;padding:8px;border-radius:8px;border:1px solid ${x.lv>1?"#d33":"#e8a200"}"><b>${x.ic} ${esc(x.t)}</b>${NEW("f:"+x.t)}<div class="note" style="margin-top:2px">${esc(x.d)}</div></div>`).join(""):'<p style="margin:8px 0">✅ 目立った雨・風・雷の予報はありません。</p>'):`<p class="note">${esc(wxErr||"天気を読み込み中…")}</p>`)+`<p class="note">雨は1時間と24時間の合計、風は突風の最大値で判定した目安です。実際の判断は気象庁の最新情報を確認してください。</p></div>`;
  if(el.innerHTML!==h){el.innerHTML=h;
+ {const a=$("#arba"),r=$("#arbr");if(a)a.onclick=()=>arOpen("alert");if(r)r.onclick=()=>arOpen("river")}
  el.querySelectorAll(".ntg").forEach(hd=>hd.onclick=()=>{const n=hd.dataset.g,l=hd.nextElementSibling,op=l.hidden;l.hidden=!op;if(op)ntOpen.add(n);else ntOpen.delete(n);hd.querySelector(".ar").textContent=op?"▴":"▾"})}
  if(ntA&&wxD&&rvD!==null){const k=ntKeys().map(x=>x.k).join("|");if(k!==ntLastK){ntLastK=k;ntMark();renderTabs()}}}
 function nowStr(){const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`}
