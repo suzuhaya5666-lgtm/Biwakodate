@@ -60,6 +60,7 @@ textarea{width:100%;font:inherit;color:var(--tx);background:var(--card);border:1
 .top img{border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.25);flex:none}
 .top h1{flex:1;color:#fff;font-size:19px;letter-spacing:.02em;margin:0;text-shadow:0 1px 2px rgba(10,40,70,.35)}
 .clist{width:100%;border-collapse:collapse}.clist td,.clist th{padding:8px 4px;border-bottom:1px solid var(--ln)}.clist tr.cn{background:var(--mid)}.clist tr.sel{outline:2px solid #d1242f}
+.tabsel{flex:1;position:relative;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 14px;font-size:17px;cursor:pointer}.tabsel .tbv{margin-left:auto;color:var(--sub);order:3}.tabsel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -579,8 +580,9 @@ function wx(){
  {const c=$("#wxcn"),f=$(".sheet .sc");if(c&&f){/* 今の時刻を、見える範囲の真ん中より少し上(4割の位置)に */const d=c.getBoundingClientRect().top-f.getBoundingClientRect().top;f.scrollTop=Math.max(0,f.scrollTop+d-f.clientHeight*0.4)}}
  if(wxSel>=0){const e=$("#v-wx").querySelectorAll("g.pin")[wxSel];if(e&&e.getBoundingClientRect){const b=e.getBoundingClientRect().bottom,lim=innerHeight*.42;if(b>lim)scrollBy(0,b-lim+10)}}
 }
-function renderTabs(){$("#tabs").innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?"on":""}" data-k="${k}">${n}${k==="nt"?ntBadge():""}</button>${k==="cal"?'<span style="flex-basis:100%;height:0"></span>':""}`).join("");
- $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.k;show()})}
+function renderTabs(){/* タブは1つのボタンにたたみ、押すと一覧が開く(自分用) */const cur=TABS.find(([k])=>k===tab)||TABS[0],S=ntSeen(),un=tab==="nt"?0:ntKeys().filter(x=>!S.has(x.k)).length;
+ $("#tabs").innerHTML=`<label class="tabsel"><b>${cur[1]}</b><span class="tbv">▾</span>${tab==="nt"?"":ntBadge()}<select id="tabsl" aria-label="表示の切り替え">${TABS.map(([k,n])=>`<option value="${k}"${k===tab?" selected":""}>${n}${k==="nt"&&un?`(未読${un})`:""}</option>`).join("")}</select></label>`;
+ $("#tabsl").onchange=e=>{tab=e.target.value;show()}}
 function show(){renderTabs();TABS.forEach(([k])=>$("#v-"+k).hidden=k!==tab);({now:now,cal:cal,chart:chart,wx:wx,trip:trip,kk:kk,nt:notice,rec:rec})[tab]()}
 const DP={level:2,flow:1,temp:1};
 function nearest(rs,t,tol){let b=null,bd=1e18;for(const r of rs){const d=Math.abs(new Date(r.time).getTime()-t);if(d<bd){bd=d;b=r}}return b&&bd<=tol?b:null}
