@@ -345,8 +345,8 @@ function ccDraw(kind,day){if(kind==="alert")return alDraw();if(kind==="river")re
  txt("琵琶湖観測データ / 予報: Open-Meteo",x0,588,F(17),"#8a94a6");
  return{c,R,dt,h0}}
 function ccText(o,kind){if(kind==="alert"||kind==="river")return arText(o,kind);const {R,dt,h0}=o,m=R.max,hr=h0?`${h0}時以降`:"";
- if(kind==="wind")return`【琵琶湖の風 ${R.win.lab}】\n${ccHead("wind",m.v)}\n最大風速${m.v.toFixed(1)}m/s(${m.name} ${m.h}時ごろ)\n各地の最大風速(m/s): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${p.v.toFixed(1)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/share.html";
- return`【琵琶湖の雨 ${R.win.lab}】\n${ccHead("rain",m.sum)}\n最大${Math.round(m.sum)}mm(${m.name})\n各地の雨量(mm): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.sum)}`).join("・")+"\nhttps://biwafishing.github.io/biwako-opendata/share.html"}
+ if(kind==="wind")return`【琵琶湖の風 ${R.win.lab}】\n${ccHead("wind",m.v)}\n最大風速${m.v.toFixed(1)}m/s(${m.name} ${m.h}時ごろ)\n各地の最大風速(m/s): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${p.v.toFixed(1)}`).join("・")+"\n"+shareURL();
+ return`【琵琶湖の雨 ${R.win.lab}】\n${ccHead("rain",m.sum)}\n最大${Math.round(m.sum)}mm(${m.name})\n各地の雨量(mm): `+R.pts.filter(p=>CC_REP.includes(p.name)).map(p=>`${p.name.replace("プリンスホテル前","南湖南部")}${Math.round(p.sum)}`).join("・")+"\n"+shareURL()}
 async function ccOpen(kind){ccKind=kind;if(!wgD){wgAt=0;await wgLoad()}if(!wxD)await loadWx();if(kind==="rain")await ccLoadPx();ccShow()}
 /* お知らせ用のポストカード(警報・注意報、川の増水) */
 const MUNI_LL={"大津市南部":[34.98,135.90],"大津市北部":[35.16,135.92],"草津市":[35.02,135.96],"守山市":[35.06,135.99],"野洲市":[35.07,136.03],"近江八幡市":[35.13,136.10],"東近江市":[35.11,136.21],"彦根市":[35.27,136.26],"米原市":[35.32,136.29],"長浜市":[35.40,136.25],"高島市":[35.36,136.04],"栗東市":[35.02,136.00],"湖南市":[35.00,136.08],"甲賀市":[34.97,136.17],"日野町":[35.01,136.25],"竜王町":[35.06,136.12],"愛荘町":[35.17,136.25],"豊郷町":[35.20,136.23],"甲良町":[35.20,136.26],"多賀町":[35.22,136.29]};
@@ -380,7 +380,7 @@ function rvDraw(){const D=rvList();if(!D)return null;const top=D.hot.length?Math
  if(D.hot.length>nR){let t=`ほか${D.hot.length-nR}本(${D.hot.slice(nR).map(nm).join("・")})`;g.font=F(20);while(g.measureText(t).width>W-60-x0&&t.length>6)t=t.slice(0,-2);if(!t.endsWith(")"))t=t.replace(/・?$/,"")+"…)";txt(t,x0,y-8,F(20),"#5a6472")}
  txt(`${D.all.length}河川の河口近くの観測所(国土交通省・滋賀県)`,x0,566,F(16),"#5a6472");txt("琵琶湖観測データ",x0,590,F(17),"#8a94a6");
  return{c:B.c,D}}
-function arText(o,kind){const L="\nhttps://biwafishing.github.io/biwako-opendata/share.html";
+function arText(o,kind){const L="\n"+shareURL();
  if(kind==="alert"){const gs=o.D.gs;if(!gs.length)return`【琵琶湖周辺の警報・注意報 ${arNow()}】\n現在、警報・注意報は出ていません`+L;let t=`【琵琶湖周辺の警報・注意報 ${arNow()}】\n`;for(const G_ of gs){const line=`${G_.n}: ${G_.a.length>=18?"ほぼ全域":G_.a.map(arShort).join("・")}\n`;if((t+line).length>115){t+="ほか…\n";break}t+=line}return t.trim()+L}
  const h=o.D.hot;if(!h.length)return`【琵琶湖に流れ込む川 ${arNow()}】\n増水している川はありません`+L;let t=`【琵琶湖に流れ込む川の増水 ${arNow()}】\n`;for(const r of h){const line=`${r.d.replace(/\(.*\)$/,"")}: ${r.s}(3時間で${r.d3==null?"–":(r.d3>=0?"+":"")+Math.round(r.d3*100)+"cm"})${r.st>=1?" "+RLV[r.st-1]+"超え":""}\n`;if((t+line).length>115){t+="ほか…\n";break}t+=line}return t.trim()+L}
 async function arOpen(kind){ccKind=kind;if(kind==="alert"&&!ntA)await loadAlerts();if(kind==="river"&&!rvD)await loadRivers();ccShow()}
@@ -645,6 +645,8 @@ function spawnCard(rs,at){at=at||new Date();const ds=at.getFullYear()+"-"+pad(at
  <div class="note" style="margin-top:4px">南湖の沖の水温での目安です。北湖は場所差が大きいため対象外です。岸の浅場や内湖は、沖より先に暖まります。急な冷え込みや大雨で、産卵が中断・遅れることもあります。主な産卵水温16〜20℃は環境省の琵琶湖の資料によります。</div></div>`}
 /* ===== X投稿文づくり(運営用) ===== */
 const POSTURL="https://biwafishing.github.io/biwako-opendata/";
+/* Xはリンクのカードを数日覚えるので、毎回違うURL(share.html?v=日時)にして最新の画像を出す */
+const shareURL=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return POSTURL+"share.html?v="+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes())};
 function postCard(){return `<div class="card"><b>X投稿文をつくる</b><p class="note">押すと、最新の数字から投稿文ができます。コピーしてXに貼ってください。</p>
  <div class="row"><button id="pt1" class="pri">今朝の水温・水位</button><button id="pt2" class="pri">週末の予報</button></div>
  <textarea id="ptx" rows="9" placeholder="ここに投稿文が出ます"></textarea><div class="note" id="ptn"></div><div class="row"><button id="ptc">コピー</button></div></div>`}
@@ -656,7 +658,7 @@ function postTemp(){const rs=all(),H=36e5,sg=x=>(x>0?"+":x<0?"-":"±")+Math.abs(
  if(!L.length)return"水温データが取れていません。少し待ってからもう一度押してください。";
  const lv=by("level")["琵琶湖(平均)"];let lvt="";if(lv){const l=lt(lv),T=new Date(l.time).getTime(),b=nearest(lv,T-24*H,2*H);lvt=`\n水位 ${lvc(l.level)}cm`+(b?`(前日比${l.level-b.level>=0?"+":"-"}${Math.abs(lvc(l.level)-lvc(b.level))}cm)`:"")}
  const note=big==null||Math.abs(big)<1?"":big<=-1?"\n水温が下がっています。":"\n水温が上がっています。";
- return `【琵琶湖 ${d.getMonth()+1}/${d.getDate()} 今朝の水温】\n${L.join("\n")}${lvt}${note}\n詳しくはこちら→${POSTURL}\n#琵琶湖 #バス釣り`}
+ return `【琵琶湖 ${d.getMonth()+1}/${d.getDate()} 今朝の水温】\n${L.join("\n")}${lvt}${note}\n詳しくはこちら→${shareURL()}\n#琵琶湖 #バス釣り`}
 const WKD=["日","月","火","水","木","金","土"];
 async function postWeek(){const nm=["塩津","彦根","琵琶湖大橋","プリンスホテル前"],P=nm.map(n=>WXP.find(x=>x[0]===n)).filter(Boolean);
  const t=new Date(),dow=t.getDay(),add=dow===0?6:6-dow,sat=new Date(t.getFullYear(),t.getMonth(),t.getDate()+add),sun=new Date(sat.getFullYear(),sat.getMonth(),sat.getDate()+1);
@@ -668,7 +670,7 @@ async function postWeek(){const nm=["塩津","彦根","琵琶湖大橋","プリ�
   for(const [gn,ns] of Object.entries(G)){let bw=-1,bd=0;ns.forEach(n=>{const i=P.findIndex(p=>p[0]===n);if(i<0)return;const D=j[i].daily,k=D.time.indexOf(ds);if(k<0)return;rain=Math.max(rain,D.precipitation_sum[k]||0);const w=D.wind_speed_10m_max[k];if(w>bw){bw=w;bd=D.wind_direction_10m_dominant[k]}});
    if(bw>=0){L.push(`${gn}${dirN(bd)}${bw.toFixed(0)}m`);mx=Math.max(mx,bw)}}
   out.push(`${d.getMonth()+1}/${d.getDate()}(${WKD[d.getDay()]}) ${L.join(" ")} ${lv(mx)}${rain>=1?" 雨"+rain.toFixed(0)+"mm":""}`)}
- return `【週末の琵琶湖 風予報】\n${out.join("\n")}\n詳しくはこちら→${POSTURL}\n#琵琶湖 #バス釣り`}
+ return `【週末の琵琶湖 風予報】\n${out.join("\n")}\n詳しくはこちら→${shareURL()}\n#琵琶湖 #バス釣り`}
 const xLen=t=>{t=t.replace(/https?:\/\/\S+/g,"x".repeat(23));let n=0;for(const c of t){const o=c.codePointAt(0);n+=(o<=0x10ff||(o>=0x2000&&o<=0x200d)||(o>=0x2010&&o<=0x201f)||(o>=0x2032&&o<=0x2037))?1:2}return n};
 function postBind(){const x=$("#ptx");if(!x)return;
  const cnt=()=>{const n=xLen(x.value),e=$("#ptn");if(!e)return;e.innerHTML=x.value?`文字数 <b${n>280?' style="color:#c2410c"':""}>${n}</b> / 280(全角は2、リンクは23として数えています)${n>280?"<br><b style=\"color:#c2410c\">⚠ 無料のXアカウントだと長すぎます。短くしてください</b>":""}`:""};x.oninput=cnt;
