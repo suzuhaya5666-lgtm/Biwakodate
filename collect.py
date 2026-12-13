@@ -569,6 +569,72 @@ def fetch_discharge():
     return {"time": dt.isoformat() + "T06:00", "flow": flow}
 
 
+# ===== 唐橋の水温予測(1か月の試験運用) =====
+# 2002〜2026年の唐橋の日平均水温と、同じ日の天気(Open-Meteoの過去データ)から求めた式。
+# 1日の水温の変化 = 係数・(その日の天気と前日の水温) の和。これを7日先まで繰り返す。
+WT_COEF = [0.151698, -0.000555, 0.013382, -0.040504, 0.058249, 0.113925, -0.052091]
+WT_B = 0.247065
+WT_FC = Path("data/wtemp_forecast.json")
+WT_LOG = Path("data/wtemp_forecast_log.csv")
+
+
+def collect_wtemp_forecast():
+    import math
+    jst = timezone(timedelta(hours=9))
+    now = datetime.now(jst)
+    today = now.date()
+    if WT_FC.exists():
+        try:
+            if json.loads(WT_FC.read_text(encoding="utf-8")).get("made") == today.isoformat():
+                return  # 1日1回(その日の最初の収集で作る)
+        except Exception:
+            pass
+    # 前日の日平均水温(唐橋、1時間ごとの値の平均)
+    base_d = today - timedelta(days=1)
+    vals = []
+    with OUT.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["place"] == "唐橋(瀬田川)" and r["temp"] and r["time"][:10] == base_d.isoformat():
+                vals.append(float(r["temp"]))
+    if len(vals) < 12:
+        print("水温予測: 前日の水温が足りないので作りません", file=sys.stderr)
+        return
+    T = sum(vals) / len(vals)
+    u = ("https://api.open-meteo.com/v1/forecast?latitude=34.99&longitude=135.91&timezone=Asia%2FTokyo&wind_speed_unit=ms&forecast_days=9"
+         "&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,wind_speed_10m_mean,shortwave_radiation_sum")
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "biwako-fishing-collector/0.1"}), timeout=60) as r:
+        j = json.load(r)
+    if j.get("error"):
+        raise RuntimeError(j.get("reason"))
+    d = j["daily"]
+    pred = []
+    for i, t in enumerate(d["time"]):
+        dt = date.fromisoformat(t)
+        if dt < today:
+            continue
+        if len(pred) >= 8:
+            break
+        ta, tx, tn, wd, sw = (d[k][i] for k in ("temperature_2m_mean", "temperature_2m_max", "temperature_2m_min", "wind_speed_10m_mean", "shortwave_radiation_sum"))
+        if None in (ta, tx, tn, wd, sw):
+            break
+        doy = dt.timetuple().tm_yday
+        diff = ta - T
+        x = [diff, diff * wd, sw, (tx + tn) / 2 - T, math.sin(2 * math.pi * doy / 365.25), math.cos(2 * math.pi * doy / 365.25), wd]
+        T = T + WT_B + sum(a * b for a, b in zip(WT_COEF, x))
+        pred.append({"date": t, "temp": round(T, 2)})
+    out = {"made": today.isoformat(), "at": now.strftime("%Y-%m-%dT%H:%M"), "place": "唐橋(瀬田川)",
+           "base": {"date": base_d.isoformat(), "temp": round(sum(vals) / len(vals), 2)}, "pred": pred}
+    WT_FC.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    new = not WT_LOG.exists()
+    with WT_LOG.open("a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["made", "target", "days", "pred"])
+        for k, p in enumerate(pred):
+            w.writerow([today.isoformat(), p["date"], k, p["temp"]])
+    print("水温予測:", out["base"], pred[:3], "…")
+
+
 def main():
     if len(sys.argv) >= 4 and sys.argv[1] == "--dump":
         data = get_json(station_url(sys.argv[2], sys.argv[3]))
@@ -617,7 +683,7 @@ def main():
             w.writeheader()
         w.writerows(rows)
     print(f"{len(rows)} 行を追記しました")
-    for fn in (collect_weather, collect_weather_hourly, collect_forecast_cache, collect_wind_grid, collect_rivers, collect_pref_rivers, collect_alerts):
+    for fn in (collect_weather, collect_weather_hourly, collect_forecast_cache, collect_wind_grid, collect_rivers, collect_pref_rivers, collect_alerts, collect_wtemp_forecast):
         try:
             fn()
         except Exception as e:
